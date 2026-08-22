@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Media Sanitizer | Neobrutalism</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700;900&display=swap" rel="stylesheet">
+
+    <!-- GSAP, ScrollTrigger, Lenis & Three.js CDNs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/studio-freight/lenis@1.0.29/bundled/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #fef08a;          /* Pastel Yellow */
+            --pastel-pink: #fbcfe8;       /* Soft Pink */
+            --pastel-blue: #bae6fd;       /* Soft Blue */
+            --pastel-purple: #e9d5ff;     /* Soft Lavender */
+            --pastel-green: #dcfce7;      /* Soft Mint */
+            --card-bg: #ffffff;
+            --black: #000000;
+            --border: 4px solid #000000;
+            --shadow: 8px 8px 0px #000000;
+            --shadow-hover: 12px 12px 0px #000000;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(#000000 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+            color: var(--black);
+            overflow-x: hidden;
+        }
+
+        /* --- Floating 3D Background Canvas --- */
+        #webgl-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* --- Marquee Tape --- */
+        .marquee-wrapper {
+            width: 100vw;
+            background: var(--black);
+            color: var(--bg-color);
+            padding: 1rem 0;
+            border-top: var(--border);
+            border-bottom: var(--border);
+            display: flex;
+            white-space: nowrap;
+            overflow: hidden;
+            box-shadow: 0px 8px 0px rgba(0,0,0,0.15);
+            position: relative;
+            z-index: 2;
+        }
+
+        .marquee-content {
+            font-size: 1.8rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        h2.section-title {
+            font-size: 3.5rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            background: var(--pastel-pink);
+            display: inline-block;
+            padding: 0.6rem 1.8rem;
+            border: var(--border);
+            box-shadow: var(--shadow);
+            transform: rotate(-2deg);
+            margin-bottom: 3rem;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* --- Section 1: Hero App --- */
+        .hero-section {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 3rem;
+            position: relative;
+            z-index: 2;
+        }
+
+        header { text-align: center; margin-bottom: 2.5rem; z-index: 2; position: relative; }
+
+        h1 {
+            font-size: 3.8rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            background: var(--pastel-blue);
+            display: inline-block;
+            padding: 0.5rem 1.8rem;
+            border: var(--border);
+            box-shadow: var(--shadow);
+        }
+
+        .scene {
+            width: 100%;
+            max-width: 800px;
+            z-index: 5;
+            position: relative;
+            margin-bottom: 2rem;
+        }
+
+        .main-card {
+            background: var(--card-bg);
+            border: var(--border);
+            border-radius: 16px;
+            padding: 2.5rem;
+            box-shadow: 12px 12px 0px #000;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .mode-toggle { display: flex; gap: 1rem; width: 100%; margin-bottom: 1.5rem; }
+        .mode-btn { flex: 1; padding: 1rem; font-size: 1.1rem; font-weight: 900; text-transform: uppercase; border: var(--border); background: var(--pastel-green); cursor: pointer; transition: all 0.2s; box-shadow: 4px 4px 0px #000; }
+        .mode-btn.active { background: var(--black); color: var(--bg-color); box-shadow: none; transform: translate(4px, 4px); }
+
+        .upload-box {
+            width: 100%;
+            border: 4px dashed var(--black);
+            background: var(--pastel-purple);
+            padding: 3.5rem 2rem;
+            text-align: center;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+        }
+
+        .upload-box:hover {
+            background: #d8b4fe;
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .upload-icon { width: 70px; height: 70px; fill: var(--black); margin-bottom: 1rem; }
+        .upload-text { font-size: 1.8rem; font-weight: 900; text-transform: uppercase; }
+
+        #processing-ui { display: none; text-align: center; width: 100%; }
+        .loader-box { background: var(--pastel-pink); border: var(--border); padding: 1.5rem 2rem; box-shadow: var(--shadow); margin-bottom: 1.5rem; display: inline-block; }
+        .status-title { font-size: 1.5rem; font-weight: 900; text-transform: uppercase; }
+        .status-steps { display: flex; justify-content: center; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+        .step { background: #fff; border: 3px solid #000; padding: 0.5rem 1rem; font-weight: 700; opacity: 0.4; }
+        .step.active { opacity: 1; background: var(--pastel-green); box-shadow: 4px 4px 0px #000; }
+
+        #inspect-result { display: none; width: 100%; border: var(--border); padding: 2rem; text-align: center; box-shadow: var(--shadow); }
+        .result-title { font-size: 1.8rem; font-weight: 900; margin-bottom: 1rem; }
+        .result-details { font-size: 1.1rem; font-weight: 700; }
+
+        /* JSON Terminal Styling */
+        #json-terminal {
+            display: none;
+            margin-top: 1.5rem;
+            text-align: left;
+            background: var(--black);
+            color: var(--pastel-green);
+            padding: 1.2rem;
+            border: var(--border);
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            max-height: 250px;
+            overflow-y: auto;
+            box-shadow: inset 4px 4px 0px rgba(0,0,0,0.5);
+        }
+
+        .comparison-wrapper { position: relative; width: 100%; display: none; border: var(--border); box-shadow: var(--shadow); }
+        .img-after, .img-before { display: block; width: 100%; height: auto; }
+        .img-before { position: absolute; top: 0; left: 0; clip-path: polygon(0 0, 50% 0, 50% 100%, 0 100%); }
+        .slider { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; z-index: 10; }
+        .slider-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 4px; background: var(--black); transform: translateX(-50%); pointer-events: none; z-index: 9; }
+        .slider-button { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 48px; height: 48px; background: var(--bg-color); border: 3px solid #000; border-radius: 50%; display: flex; justify-content: center; align-items: center; box-shadow: 4px 4px 0px #000; font-weight: 900; }
+
+        .actions { display: none; justify-content: center; gap: 1.5rem; margin-top: 2rem; width: 100%; }
+        .btn { background: var(--pastel-green); color: var(--black); padding: 0.9rem 2rem; border-radius: 8px; font-weight: 900; font-size: 1.1rem; text-transform: uppercase; cursor: pointer; border: var(--border); box-shadow: var(--shadow); text-decoration: none; transition: transform 0.2s, box-shadow 0.2s; }
+        .btn:hover { transform: translate(-3px, -3px); box-shadow: var(--shadow-hover); }
+
+        /* --- Section 2: Info Grid --- */
+        .info-section {
+            padding: 6rem 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: var(--pastel-blue);
+            background-image: radial-gradient(#000000 1.2px, transparent 1.2px);
+            background-size: 20px 20px;
+            border-top: var(--border);
+            border-bottom: var(--border);
+            position: relative;
+            z-index: 2;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 2.5rem;
+            max-width: 1200px;
+            width: 100%;
+        }
+
+        .info-card {
+            background: var(--card-bg);
+            border: var(--border);
+            border-radius: 12px;
+            padding: 2.5rem;
+            box-shadow: var(--shadow);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease;
+            position: relative;
+        }
+
+        .info-card:hover { transform: translateY(-8px) rotate(1deg); box-shadow: var(--shadow-hover); }
+        .info-card.pink-theme { background: var(--pastel-pink); }
+        .info-card.purple-theme { background: var(--pastel-purple); }
+        .info-card.green-theme { background: var(--pastel-green); }
+
+        .info-card h3 { font-size: 2rem; font-weight: 900; text-transform: uppercase; margin-bottom: 1rem; border-bottom: 3px solid var(--black); padding-bottom: 0.5rem; }
+        .info-card p { font-size: 1.05rem; line-height: 1.6; font-weight: 600; margin-bottom: 1rem; }
+        .info-tag { display: inline-block; background: var(--black); color: var(--bg-color); font-weight: 900; font-size: 0.85rem; padding: 0.3rem 0.8rem; border-radius: 4px; margin-top: 0.5rem; }
+
+        /* --- NEW SECTION: SYSTEM ARCHITECTURE PIPELINE --- */
+        .arch-section {
+            padding: 6rem 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: var(--pastel-purple);
+            border-bottom: var(--border);
+            position: relative;
+            z-index: 2;
+        }
+
+        .pipeline-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        .pipeline-node {
+            background: var(--card-bg);
+            border: var(--border);
+            border-radius: 12px;
+            padding: 1.8rem 2.5rem;
+            width: 100%;
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .pipeline-node:hover {
+            transform: scale(1.02);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .node-number {
+            font-size: 2.2rem;
+            font-weight: 900;
+            background: var(--black);
+            color: var(--bg-color);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .node-content { margin-left: 1.5rem; flex-grow: 1; }
+        .node-title { font-size: 1.4rem; font-weight: 900; text-transform: uppercase; margin-bottom: 0.3rem; }
+        .node-desc { font-size: 0.95rem; font-weight: 600; color: #334155; }
+        .node-badge { background: var(--pastel-pink); border: 2px solid #000; padding: 0.3rem 0.8rem; font-weight: 900; font-size: 0.8rem; border-radius: 6px; flex-shrink: 0; margin-left: 1rem; }
+
+        .pipeline-connector {
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--black);
+        }
+
+        @media (max-width: 768px) {
+            h1, h2.section-title { font-size: 2.5rem; }
+            .info-grid { grid-template-columns: 1fr; }
+            .pipeline-node { flex-direction: column; text-align: center; gap: 1rem; }
+            .node-content { margin-left: 0; }
+            .node-badge { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="webgl-canvas"></canvas>
+
+    <section class="hero-section">
+        <div class="marquee-wrapper" style="transform: rotate(-1.5deg); margin-bottom: 2rem;">
+            <div class="marquee-content" id="hero-marquee">
+                /// C2PA DELETED /// SYNTHID DESTROYED /// FREEDOM OF MEDIA /// PARALLEL FFT SHIFT /// C2PA DELETED /// SYNTHID DESTROYED ///
+            </div>
+        </div>
+
+        <header>
+            <h1 class="gsap-pop">MEDIA SANITIZER</h1>
+        </header>
+
+        <div class="scene">
+            <div class="main-card" id="tilt-card">
+
+                <div class="mode-toggle">
+                    <button class="mode-btn active" id="btn-sanitize" onclick="setMode('sanitize')">SANITIZE MEDIA</button>
+                    <button class="mode-btn" id="btn-inspect" onclick="setMode('inspect')">INSPECT C2PA</button>
+                </div>
+
+                <div class="upload-box" id="drop-zone" onclick="document.getElementById('file-input').click()">
+                    <svg class="upload-icon" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.36 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                    <p class="upload-text" id="upload-text">DROP AI IMAGE TO SANITIZE</p>
+                    <input type="file" id="file-input" style="display: none;" accept="image/jpeg, image/png, image/webp">
+                </div>
+
+                <div id="inspect-result">
+                    <div class="result-title" id="inspect-title">Checking...</div>
+                    <div class="result-details" id="inspect-details"></div>
+                    <div id="json-terminal">
+                        <pre id="json-output"></pre>
+                    </div>
+                </div>
+
+                <div id="processing-ui">
+                    <div class="loader-box">
+                        <p class="status-title" id="status-text">UPLOADING DATA...</p>
+                    </div>
+                    <div class="status-steps" id="status-steps">
+                        <div class="step active" id="step-1">1. ANALYZE</div>
+                        <div class="step" id="step-2">2. STRIP C2PA</div>
+                        <div class="step" id="step-3">3. PHASE SHIFT</div>
+                    </div>
+                </div>
+
+                <div class="comparison-wrapper" id="comparison-wrapper">
+                    <img id="image-after" class="img-after" alt="Sanitized output">
+                    <img id="image-before" class="img-before" alt="Original upload">
+                    <input type="range" min="0" max="100" value="50" id="slider" class="slider">
+                    <div id="slider-line" class="slider-line"><div class="slider-button">◀▶</div></div>
+                </div>
+
+                <div class="actions" id="action-buttons">
+                    <button class="btn" style="background: var(--pastel-pink);" onclick="resetUI()">↺ RESET</button>
+                    <a id="download-link" class="btn">⬇ DOWNLOAD CLEAN FILE</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 2: PASTEL INFO GRID -->
+    <section class="info-section">
+        <h2 class="section-title gsap-scroll-title">THE INVISIBLE CHAINS</h2>
+
+        <div class="info-grid">
+            <div class="info-card pink-theme gsap-scroll-card">
+                <h3>C2PA MANIFEST</h3>
+                <p>C2PA embeds cryptographic metadata wrappers inside media files. It details prompt data, model IDs, and generation timestamps.</p>
+                <p><strong>Sanitization:</strong> We strip <code>APP11</code> & <code>caBX</code> metadata headers directly from the binary stream without re-encoding quality loss.</p>
+                <span class="info-tag">HEADER STRIPPING</span>
+            </div>
+
+            <div class="info-card purple-theme gsap-scroll-card">
+                <h3>GOOGLE SYNTHID</h3>
+                <p>SynthID uses neural steganography to bake invisible high-frequency watermarks into raw pixel arrays that survive basic cropping.</p>
+                <p><strong>Disruption:</strong> We project pixels into spatial frequency space via 2D Fast Fourier Transform (FFT) and inject controlled phase noise.</p>
+                <span class="info-tag">FFT PHASE SHIFT</span>
+            </div>
+
+            <div class="info-card green-theme gsap-scroll-card">
+                <h3>ZERO LOSS PIPELINE</h3>
+                <p>Preserving image sharpness is critical. Our algorithm protects low-frequency structural shapes while executing phase modification.</p>
+                <p><strong>Guaranteed Quality:</strong> OpenCV high-pass masks shield visual colors and lines while eliminating tracking vectors.</p>
+                <span class="info-tag">HIGH-PASS MASKING</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- NEW SECTION 3: SYSTEM ARCHITECTURE PIPELINE -->
+    <section class="arch-section">
+        <h2 class="section-title gsap-arch-title" style="background: var(--pastel-green);">SYSTEM ARCHITECTURE</h2>
+
+        <div class="pipeline-container">
+
+            <div class="pipeline-node gsap-node">
+                <div class="node-number">1</div>
+                <div class="node-content">
+                    <div class="node-title">CLIENT PAYLOAD STREAM</div>
+                    <div class="node-desc">Lenis + Three.js web UI sends file bytes via Async <code>FormData</code> Multipart POST request.</div>
+                </div>
+                <span class="node-badge">FRONTEND</span>
+            </div>
+
+            <div class="pipeline-connector gsap-node">⬇</div>
+
+            <div class="pipeline-node gsap-node">
+                <div class="node-number">2</div>
+                <div class="node-content">
+                    <div class="node-title">FASTAPI IN-MEMORY BUFFER</div>
+                    <div class="node-desc">Python backend receives binary payload into volatile RAM via <code>io.BytesIO()</code> — zero disk footprints.</div>
+                </div>
+                <span class="node-badge" style="background: var(--pastel-blue);">FASTAPI</span>
+            </div>
+
+            <div class="pipeline-connector gsap-node">⬇</div>
+
+            <div class="pipeline-node gsap-node">
+                <div class="node-number">3</div>
+                <div class="node-content">
+                    <div class="node-title">C2PA MANIFEST PARSER / STRIPPER</div>
+                    <div class="node-desc">Rust-backed <code>c2pa-python</code> engine scans JUMBF boxes; Pillow strips metadata containers.</div>
+                </div>
+                <span class="node-badge" style="background: var(--pastel-pink);">C2PA ENGINE</span>
+            </div>
+
+            <div class="pipeline-connector gsap-node">⬇</div>
+
+            <div class="pipeline-node gsap-node">
+                <div class="node-number">4</div>
+                <div class="node-content">
+                    <div class="node-title">2D DFT FREQUENCY DOMAIN SHIFT</div>
+                    <div class="node-desc">OpenCV & NumPy run Fast Fourier Transform, apply $100\text{px}$ high-pass mask, and inject phase jitter to neutralize SynthID.</div>
+                </div>
+                <span class="node-badge" style="background: var(--pastel-yellow);">OPENCV + NUMPY</span>
+            </div>
+
+            <div class="pipeline-connector gsap-node">⬇</div>
+
+            <div class="pipeline-node gsap-node">
+                <div class="node-number">5</div>
+                <div class="node-content">
+                    <div class="node-title">INVERSE DFT & QUALITY RE-ENCODE</div>
+                    <div class="node-desc">Frequencies convert back to pixels (`idft`); encoded at 100% JPEG quality to return a clean file.</div>
+                </div>
+                <span class="node-badge" style="background: var(--pastel-green);">CLEAN RESPONSE</span>
+            </div>
+
+        </div>
+    </section>
+
+    <script>
+        // --- 1. THREE.JS 3D BACKGROUND ---
+        const canvas = document.getElementById('webgl-canvas');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const geometry = new THREE.TorusKnotGeometry(2.5, 0.6, 100, 16);
+        const material = new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true });
+        const torusKnot = new THREE.Mesh(geometry, material);
+        scene.add(torusKnot);
+
+        camera.position.z = 8;
+
+        let targetX = 0, targetY = 0;
+        document.addEventListener('mousemove', (e) => {
+            targetX = (e.clientX / window.innerWidth - 0.5) * 2;
+            targetY = (e.clientY / window.innerHeight - 0.5) * 2;
+        });
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            torusKnot.rotation.x += 0.003;
+            torusKnot.rotation.y += 0.005;
+            torusKnot.rotation.y += (targetX - torusKnot.rotation.y) * 0.03;
+            torusKnot.rotation.x += (targetY - torusKnot.rotation.x) * 0.03;
+            renderer.render(scene, camera);
+        }
+        animate3D();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- 2. LENIS & GSAP SETUP ---
+        const lenis = new Lenis({ duration: 1.2, smooth: true });
+        lenis.on('scroll', ScrollTrigger.update);
+        gsap.ticker.add((time) => { lenis.raf(time * 1000); });
+        gsap.ticker.lagSmoothing(0, 0);
+        gsap.registerPlugin(ScrollTrigger);
+
+        gsap.to("#hero-marquee", { xPercent: -50, ease: "none", duration: 12, repeat: -1 });
+
+        // Scroll Animations for Info Grid
+        gsap.from(".gsap-scroll-title", {
+            scrollTrigger: { trigger: ".info-section", start: "top 80%", toggleActions: "play none none reverse" },
+            y: 80, opacity: 0, rotation: -3, duration: 0.8, ease: "back.out(1.7)"
+        });
+
+        gsap.from(".gsap-scroll-card", {
+            scrollTrigger: { trigger: ".info-grid", start: "top 75%" },
+            y: 120, opacity: 0, duration: 0.8, stagger: 0.2, ease: "power3.out"
+        });
+
+        // Scroll Animations for Architecture Nodes (Feature 2)
+        gsap.from(".gsap-arch-title", {
+            scrollTrigger: { trigger: ".arch-section", start: "top 80%", toggleActions: "play none none reverse" },
+            y: 80, opacity: 0, rotation: 3, duration: 0.8, ease: "back.out(1.7)"
+        });
+
+        gsap.from(".gsap-node", {
+            scrollTrigger: { trigger: ".pipeline-container", start: "top 75%" },
+            y: 80, opacity: 0, duration: 0.6, stagger: 0.15, ease: "back.out(1.4)"
+        });
+
+        // --- 3. APP LOGIC ---
+        let currentMode = 'sanitize';
+
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const processingUI = document.getElementById('processing-ui');
+        const inspectResult = document.getElementById('inspect-result');
+        const compWrapper = document.getElementById('comparison-wrapper');
+        const actionButtons = document.getElementById('action-buttons');
+        const downloadLink = document.getElementById('download-link');
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btn-sanitize').classList.remove('active');
+            document.getElementById('btn-inspect').classList.remove('active');
+            document.getElementById(`btn-${mode}`).classList.add('active');
+
+            if(mode === 'sanitize') {
+                document.getElementById('upload-text').innerText = "DROP AI IMAGE TO SANITIZE";
+            } else {
+                document.getElementById('upload-text').innerText = "DROP IMAGE TO INSPECT";
+            }
+            resetUI();
+        }
+
+        function resetUI() {
+            gsap.to([compWrapper, actionButtons, inspectResult], { scale: 0.9, opacity: 0, duration: 0.2, onComplete: () => {
+                compWrapper.style.display = 'none';
+                actionButtons.style.display = 'none';
+                inspectResult.style.display = 'none';
+                dropZone.style.display = 'block';
+                document.querySelector('.mode-toggle').style.display = 'flex';
+                gsap.fromTo(dropZone, { opacity: 0, width: "100%" }, { opacity: 1, duration: 0.3 });
+                fileInput.value = '';
+            }});
+        }
+
+        document.getElementById('slider').addEventListener('input', (e) => {
+            document.getElementById('image-before').style.clipPath = `polygon(0 0, ${e.target.value}% 0, ${e.target.value}% 100%, 0 100%)`;
+            document.getElementById('slider-line').style.left = `${e.target.value}%`;
+        });
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            document.querySelector('.mode-toggle').style.display = 'none';
+
+            gsap.to(dropZone, { opacity: 0, duration: 0.2, onComplete: () => {
+                dropZone.style.display = 'none';
+                processingUI.style.display = 'block';
+
+                if(currentMode === 'inspect') {
+                    document.getElementById('status-text').innerText = "SCANNING BINARY DATA...";
+                    document.getElementById('status-steps').style.display = 'none';
+                } else {
+                    document.getElementById('status-text').innerText = "UPLOADING DATA...";
+                    document.getElementById('status-steps').style.display = 'flex';
+                }
+
+                gsap.fromTo(processingUI, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+            }});
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            if (currentMode === 'sanitize') {
+                runSanitization(formData, file);
+            } else {
+                runInspection(formData);
+            }
+        });
+
+        async function runInspection(formData) {
+            try {
+                const response = await fetch('http://localhost:8000/api/check', { method: 'POST', body: formData });
+                const data = await response.json();
+
+                setTimeout(() => {
+                    gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
+                        processingUI.style.display = 'none';
+
+                        inspectResult.style.display = 'block';
+                        inspectResult.style.background = data.detected ? 'var(--pastel-pink)' : 'var(--pastel-green)';
+
+                        document.getElementById('inspect-title').innerText = data.message;
+                        document.getElementById('inspect-details').innerText = data.details;
+
+                        const terminal = document.getElementById('json-terminal');
+                        const jsonOutput = document.getElementById('json-output');
+
+                        if (data.detected && data.manifest) {
+                            terminal.style.display = 'block';
+                            jsonOutput.innerText = JSON.stringify(data.manifest, null, 2);
+                        } else {
+                            terminal.style.display = 'none';
+                            jsonOutput.innerText = "";
+                        }
+
+                        actionButtons.style.display = 'flex';
+                        downloadLink.style.display = 'none';
+
+                        gsap.fromTo(inspectResult, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+                        gsap.fromTo(actionButtons, { opacity: 0 }, { opacity: 1, duration: 0.3, delay: 0.1 });
+                    }});
+                }, 1500);
+
+            } catch (error) {
+                alert("Cannot connect to server.py!");
+                resetUI();
+            }
+        }
+
+        async function runSanitization(formData, file) {
+            setTimeout(() => { document.getElementById('step-2').classList.add('active'); document.getElementById('status-text').innerText = "DROPPING METADATA..."; }, 800);
+            setTimeout(() => { document.getElementById('step-3').classList.add('active'); document.getElementById('status-text').innerText = "APPLYING FFT SHIFT..."; }, 1800);
+            document.getElementById('image-before').src = URL.createObjectURL(file);
+
+            try {
+                const response = await fetch('http://localhost:8000/api/sanitize', { method: 'POST', body: formData });
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const sanitizedUrl = URL.createObjectURL(blob);
+                    document.getElementById('image-after').src = sanitizedUrl;
+                    downloadLink.href = sanitizedUrl;
+
+                    setTimeout(() => {
+                        gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
+                            processingUI.style.display = 'none';
+
+                            document.getElementById('step-2').classList.remove('active');
+                            document.getElementById('step-3').classList.remove('active');
+
+                            compWrapper.style.display = 'block';
+                            actionButtons.style.display = 'flex';
+                            downloadLink.style.display = 'inline-block';
+
+                            gsap.fromTo(compWrapper, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+                            gsap.fromTo(actionButtons, { opacity: 0 }, { opacity: 1, duration: 0.3, delay: 0.1 });
+                        }});
+                    }, 2800);
+                }
+            } catch (error) {
+                alert("Cannot connect to server.py!");
+                resetUI();
+            }
+        }
+    </script>
+</body>
+</html>
