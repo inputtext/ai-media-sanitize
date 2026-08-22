@@ -13,6 +13,41 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
     <style>
+        /* --- SECTION 4: DASHBOARD STATS --- */
+        .dashboard-section {
+            padding: 6rem 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: var(--card-bg);
+            background-image: radial-gradient(var(--pastel-pink) 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 2rem;
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        .stat-card {
+            background: var(--black);
+            color: var(--bg-color);
+            border: var(--border);
+            border-radius: 12px;
+            padding: 2.5rem 1rem;
+            text-align: center;
+            box-shadow: var(--shadow);
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover { transform: translateY(-5px); }
+        .stat-value { font-size: 3.5rem; font-weight: 900; color: var(--pastel-green); line-height: 1; margin-bottom: 0.5rem; }
+        .stat-label { font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
         :root {
             --bg-color: #fef08a;          /* Pastel Yellow */
             --pastel-pink: #fbcfe8;       /* Soft Pink */
@@ -253,7 +288,7 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 1.5rem;
+            gap: 0.8rem; /* Tighter gap so the pipes connect smoothly */
             max-width: 900px;
             width: 100%;
         }
@@ -295,10 +330,14 @@
         .node-desc { font-size: 0.95rem; font-weight: 600; color: #334155; }
         .node-badge { background: var(--pastel-pink); border: 2px solid #000; padding: 0.3rem 0.8rem; font-weight: 900; font-size: 0.8rem; border-radius: 6px; flex-shrink: 0; margin-left: 1rem; }
 
+       /* Replaced the text arrow with a physical Neobrutalist connecting pipe */
         .pipeline-connector {
-            font-size: 2rem;
-            font-weight: 900;
-            color: var(--black);
+            width: 12px;
+            height: 35px;
+            background-color: var(--black);
+            border-radius: 6px;
+            position: relative;
+            z-index: 1;
         }
 
         @media (max-width: 768px) {
@@ -416,7 +455,7 @@
                 <span class="node-badge">FRONTEND</span>
             </div>
 
-            <div class="pipeline-connector gsap-node">⬇</div>
+            <div class="pipeline-connector gsap-node"></div>
 
             <div class="pipeline-node gsap-node">
                 <div class="node-number">2</div>
@@ -427,7 +466,7 @@
                 <span class="node-badge" style="background: var(--pastel-blue);">FASTAPI</span>
             </div>
 
-            <div class="pipeline-connector gsap-node">⬇</div>
+            <div class="pipeline-connector gsap-node"></div>
 
             <div class="pipeline-node gsap-node">
                 <div class="node-number">3</div>
@@ -438,7 +477,7 @@
                 <span class="node-badge" style="background: var(--pastel-pink);">C2PA ENGINE</span>
             </div>
 
-            <div class="pipeline-connector gsap-node">⬇</div>
+            <div class="pipeline-connector gsap-node"></div>
 
             <div class="pipeline-node gsap-node">
                 <div class="node-number">4</div>
@@ -449,7 +488,7 @@
                 <span class="node-badge" style="background: var(--pastel-yellow);">OPENCV + NUMPY</span>
             </div>
 
-            <div class="pipeline-connector gsap-node">⬇</div>
+            <div class="pipeline-connector gsap-node"></div>
 
             <div class="pipeline-node gsap-node">
                 <div class="node-number">5</div>
@@ -681,6 +720,65 @@
                 resetUI();
             }
         }
+        // --- 4. DASHBOARD ANALYTICS FETCHER ---
+        async function fetchAnalytics() {
+            try {
+                const res = await fetch('http://localhost:8000/api/analytics');
+                const data = await res.json();
+
+                // ScrollTrigger to animate numbers ONLY when scrolled into view
+                ScrollTrigger.create({
+                    trigger: ".dashboard-section",
+                    start: "top 80%",
+                    onEnter: () => {
+                        gsap.to(document.getElementById("stat-files"), { innerHTML: data.total_files, duration: 2, snap: { innerHTML: 1 } });
+                        gsap.to(document.getElementById("stat-mb"), { innerHTML: data.total_mb, duration: 2, snap: { innerHTML: 0.1 } });
+                        gsap.to(document.getElementById("stat-c2pa"), { innerHTML: data.c2pa_destroyed, duration: 2, snap: { innerHTML: 1 } });
+                        gsap.to(document.getElementById("stat-time"), { innerHTML: data.avg_time_ms, duration: 2, snap: { innerHTML: 1 } });
+                    },
+                    once: true
+                });
+            } catch (err) {
+                console.warn("Analytics server offline.");
+            }
+        }
+
+        // Setup entrance animations for the dashboard
+        gsap.from(".gsap-dash-title", {
+            scrollTrigger: { trigger: ".dashboard-section", start: "top 80%", toggleActions: "play none none reverse" },
+            y: 80, opacity: 0, rotation: -2, duration: 0.8, ease: "back.out(1.7)"
+        });
+
+        gsap.from(".gsap-stat", {
+            scrollTrigger: { trigger: ".stat-grid", start: "top 75%" },
+            y: 50, opacity: 0, duration: 0.6, stagger: 0.1, ease: "power3.out"
+        });
+
+        // Load stats on page load
+        fetchAnalytics();
     </script>
+    <!-- NEW SECTION 4: SYSTEM METRICS DASHBOARD -->
+    <section class="dashboard-section">
+        <h2 class="section-title gsap-dash-title" style="background: var(--pastel-yellow);">GLOBAL METRICS</h2>
+
+        <div class="stat-grid">
+            <div class="stat-card gsap-stat">
+                <div class="stat-value" id="stat-files">0</div>
+                <div class="stat-label">Files Sanitized</div>
+            </div>
+            <div class="stat-card gsap-stat">
+                <div class="stat-value" id="stat-mb">0</div>
+                <div class="stat-label">Megabytes Processed</div>
+            </div>
+            <div class="stat-card gsap-stat">
+                <div class="stat-value" id="stat-c2pa">0</div>
+                <div class="stat-label">Manifests Destroyed</div>
+            </div>
+            <div class="stat-card gsap-stat">
+                <div class="stat-value"><span id="stat-time">0</span><span style="font-size: 1.5rem;">ms</span></div>
+                <div class="stat-label">Avg FFT Shift Speed</div>
+            </div>
+        </div>
+    </section>
 </body>
 </html>
