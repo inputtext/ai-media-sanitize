@@ -63,6 +63,24 @@ init_db()
 def update_stats(file_size, c2pa_found, time_ms):
     """Updates the persistent SQLite tracking metrics safely."""
     try:
+        conn = sqlite3.connect(DB_NAME, timeout=10)
+        cursor = conn.cursor()
+        cursor.execute('''
+            UPDATE stats SET
+            total_files = total_files + 1,
+            total_bytes = total_bytes + ?,
+            c2pa_destroyed = c2pa_destroyed + ?,
+            total_time_ms = total_time_ms + ?
+            WHERE id = 1
+        ''', (file_size, 1 if c2pa_found else 0, time_ms))
+        conn.commit()
+    except Exception as e:
+        print(f"Database write skipped: {e}")
+    finally:
+        if 'conn' in locals():
+            conn.close() # Guarantees the DB never locks!
+    """Updates the persistent SQLite tracking metrics safely."""
+    try:
         conn = sqlite3.connect("analytics.db", timeout=10)
         cursor = conn.cursor()
 
@@ -259,7 +277,59 @@ async def check_c2pa_metadata(file: UploadFile = File(...)):
             os.remove(temp_path)
 
 @app.post("/api/sanitize")
-async def sanitize_media(file: UploadFile = File(...)):
+def sanitize_media(file: UploadFile = File(...)):
+    start_time = time.time()
+
+    # Synchronous read prevents Event Loop blocking
+    image_bytes = file.file.read()
+    file_size = len(image_bytes)
+
+    c2pa_found = b"JUMBF" in image_bytes or b"c2pa" in image_bytes
+
+    img_array = np.frombuffer(image_bytes, np.uint8)
+    img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+
+    if img is None:
+        return Response(status_code=400, content="Invalid Image")
+
+    # --- RENDER OOM MEMORY PROTECTION ---
+    # Downscales the image before heavy math so the server doesn't crash
+    max_dim = 800
+    h, w = img.shape[:2]
+    if max(h, w) > max_dim:
+        scale = max_dim / max(h, w)
+        img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+
+    # 3. FFT Phase Shift Logic
+    b, g, r = cv2.split(img)
+    dft = cv2.dft(np.float32(b), flags=cv2.DFT_COMPLEX_OUTPUT)
+    dft_shift = np.fft.fftshift(dft)
+
+    magnitude, phase = cv2.cartToPolar(dft_shift[:,:,0], dft_shift[:,:,1])
+    phase += (np.random.rand(*phase.shape) - 0.5) * 0.1
+    x, y = cv2.polarToCart(magnitude, phase)
+    dft_shift[:,:,0] = x
+    dft_shift[:,:,1] = y
+
+    idft_shift = np.fft.ifftshift(dft_shift)
+    img_back = cv2.idft(idft_shift)
+    img_back = cv2.magnitude(img_back[:,:,0], img_back[:,:,1])
+    cv2.normalize(img_back, img_back, 0, 255, cv2.NORM_MINMAX)
+
+    b_clean = np.uint8(img_back)
+    img_clean = cv2.merge((b_clean, g, r))
+
+    success, encoded_img = cv2.imencode('.png', img_clean)
+    if not success:
+        return Response(status_code=500, content="Could not encode sanitized image")
+
+    time_taken_ms = (time.time() - start_time) * 1000
+    update_stats(file_size, c2pa_found, time_taken_ms)
+
+    headers = {
+        "Content-Disposition": f'attachment; filename="sanitized_{os.path.splitext(file.filename or "image")[0]}.png"'
+    }
+    return Response(content=encoded_img.tobytes(), media_type="image/png", headers=headers)
     start_time = time.time()
     image_bytes = await file.read()
     file_size = len(image_bytes)
