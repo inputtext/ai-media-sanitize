@@ -727,6 +727,17 @@
             </p>
            <input type="file" id="file-input" style="display: none;" accept="image/jpeg, image/png, image/webp" multiple>
           </div>
+          <div id="comparison-container" style="display: none; display: flex; gap: 20px; justify-content: center; margin-top: 20px;">
+    <div style="text-align: center;">
+        <h4>ORIGINAL</h4>
+        <img id="original-img" src="" alt="Original" style="max-width: 300px; border: 2px solid black;">
+    </div>
+    <div style="text-align: center;">
+        <h4>CLEANED</h4>
+        <img id="sanitized-img" src="" alt="Cleaned" style="max-width: 300px; border: 2px solid black;">
+    </div>
+</div>
+
 
           <div id="inspect-result">
             <div class="result-title" id="inspect-title">Checking...</div>
