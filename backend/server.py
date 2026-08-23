@@ -436,46 +436,4 @@ async def sanitize_batch(files: List[UploadFile] = File(...)):
     except Exception as e:
         print(f"--- BATCH PROCESSING ERROR ---: {str(e)}")
         return Response(status_code=500, content="Internal Server Error during batch processing.")
-    """Processes multiple images in RAM and returns a single ZIP file."""
-    zip_buffer = io.BytesIO()
-
-    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-        for file in files:
-            start_time = time.time()
-            image_bytes = await file.read()
-            file_size = len(image_bytes)
-            c2pa_found = b"JUMBF" in image_bytes or b"c2pa" in image_bytes
-
-            img_array = np.frombuffer(image_bytes, np.uint8)
-            img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
-
-            if img is None:
-                continue
-
-            # FFT Phase Shift
-            b, g, r = cv2.split(img)
-            dft = cv2.dft(np.float32(b), flags=cv2.DFT_COMPLEX_OUTPUT)
-            dft_shift = np.fft.fftshift(dft)
-
-            magnitude, phase = cv2.cartToPolar(dft_shift[:,:,0], dft_shift[:,:,1])
-            phase += (np.random.rand(*phase.shape) - 0.5) * 0.1
-            x, y = cv2.polarToCart(magnitude, phase)
-            dft_shift[:,:,0], dft_shift[:,:,1] = x, y
-
-            idft_shift = np.fft.ifftshift(dft_shift)
-            img_back = cv2.magnitude(cv2.idft(idft_shift)[:,:,0], cv2.idft(idft_shift)[:,:,1])
-            cv2.normalize(img_back, img_back, 0, 255, cv2.NORM_MINMAX)
-
-            img_clean = cv2.merge((np.uint8(img_back), g, r))
-            _, encoded_img = cv2.imencode('.png', img_clean)
-
-            # Log metrics for dashboard
-            update_stats(file_size, c2pa_found, (time.time() - start_time) * 1000)
-
-            # Save to virtual ZIP
-            clean_filename = f"sanitized_{file.filename.split('.')[0]}.png"
-            zip_file.writestr(clean_filename, encoded_img.tobytes())
-
-    zip_buffer.seek(0)
-    return Response(content=zip_buffer.getvalue(), media_type="application/zip")
 app.mount("/", StaticFiles(directory="public", html=True), name="public")
