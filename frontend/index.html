@@ -1131,6 +1131,10 @@
             body: formData,
           });
           const data = await response.json();
+          if (!response.ok) {
+            data.detected = false;
+            data.message = `INSPECT ERROR (${response.status})`;
+          }
 
           setTimeout(() => {
             gsap.to(processingUI, {

@@ -109,32 +109,46 @@ async def check_c2pa_metadata(file: UploadFile = File(...)):
         )
 
     image_bytes = await file.read()
-
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as temp_img:
-        temp_img.write(image_bytes)
-        temp_path = temp_img.name
+    c2pa_signature_found = b"c2pa" in image_bytes.lower() or b"JUMBF" in image_bytes
+    original_ext = os.path.splitext(file.filename or "")[1].lower()
+    suffix = original_ext if original_ext in {".jpg", ".jpeg", ".png", ".webp"} else ".bin"
+    temp_path = None
 
     try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_img:
+            temp_img.write(image_bytes)
+            temp_path = temp_img.name
+
         reader = c2pa.Reader(temp_path)
         manifest_json_str = reader.json()
         manifest_data = json.loads(manifest_json_str)
-        os.remove(temp_path)
 
         return JSONResponse({
             "detected": True,
-            "message": "⚠️ C2PA MANIFEST DETECTED",
-            "details": "Cryptographic provenance data was found.",
+            "message": "C2PA MANIFEST DETECTED",
+            "details": "Cryptographic provenance data was found and parsed.",
             "manifest": manifest_data
         })
 
     except Exception as e:
-        os.remove(temp_path)
+        if c2pa_signature_found:
+            return JSONResponse({
+                "detected": True,
+                "message": "C2PA SIGNATURE DETECTED",
+                "details": f"C2PA/JUMBF bytes were found, but the manifest parser could not read this file: {str(e)}",
+                "manifest": None
+            })
+
         return JSONResponse({
             "detected": False,
-            "message": "✅ NO C2PA DATA FOUND",
-            "details": "This file is clean. No cryptographic provenance manifests were detected.",
+            "message": "NO C2PA DATA FOUND",
+            "details": "No C2PA/JUMBF signatures or readable manifests were detected.",
             "manifest": None
         })
+
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
 
 @app.post("/api/sanitize")
 async def sanitize_media(file: UploadFile = File(...)):
