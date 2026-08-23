@@ -1041,7 +1041,7 @@
         window.location.port !== "8000";
       const API_BASE =
         window.location.protocol === "file:" || IS_LOCAL_FRONTEND
-          ? "http://127.0.0.1:8000"
+          ? ""
           : window.location.origin;
       let sanitizedObjectUrl = null;
       let originalObjectUrl = null;
@@ -1150,7 +1150,7 @@
 
       async function runInspection(formData) {
             try {
-                const response = await fetch('http://localhost:8000/api/check', { method: 'POST', body: formData });
+                const response = await fetch('/api/check', { method: 'POST', body: formData });
 
                 // NEW: Check if the server rejected the file before trying to parse the JSON
                 if (!response.ok) {
@@ -1215,7 +1215,7 @@
         document.getElementById("image-before").src = originalObjectUrl;
 
         try {
-          const response = await fetch(`${API_BASE}/api/sanitize`, {
+          const response = await fetch('api/sanitize', {
             method: "POST",
             body: formData,
           });
@@ -1269,7 +1269,7 @@
       /* for multiple files /batch fiile sanitization */
       async function runBatchSanitization(formData, count) {
             try {
-                const response = await fetch('http://localhost:8000/api/sanitize/batch', { method: 'POST', body: formData });
+                const response = await fetch('/api/sanitize/batch', { method: 'POST', body: formData });
 
                 if (response.ok) {
                     const blob = await response.blob();
@@ -1299,7 +1299,7 @@
       // --- 4. DASHBOARD ANALYTICS FETCHER ---
       async function fetchAnalytics() {
         try {
-          const res = await fetch(`${API_BASE}/api/analytics`);
+          const res = await fetch('/api/analytics');
           const data = await res.json();
 
           // ScrollTrigger to animate numbers ONLY when scrolled into view

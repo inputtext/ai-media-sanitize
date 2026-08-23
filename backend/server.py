@@ -2,6 +2,7 @@ from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import Response, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List  # <-- NEW: Required for batch file lists
+from fastapi.staticfiles import StaticFiles
 import zipfile         # <-- NEW: Required to create the .zip download
 import cv2
 import numpy as np
@@ -11,6 +12,7 @@ import os
 import tempfile
 import sqlite3
 import time
+
 
 try:
     import c2pa
@@ -377,3 +379,4 @@ async def sanitize_batch(files: List[UploadFile] = File(...)):
 
     zip_buffer.seek(0)
     return Response(content=zip_buffer.getvalue(), media_type="application/zip")
+app.mount("/", StaticFiles(directory="public", html=True), name="public")   
