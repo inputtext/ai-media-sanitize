@@ -3,14 +3,16 @@ from fastapi.responses import Response, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 import cv2
 import numpy as np
-from PIL import Image
-import io
 import json
-import c2pa
 import os
 import tempfile
 import sqlite3
 import time
+
+try:
+    import c2pa
+except ImportError:
+    c2pa = None
 
 app = FastAPI()
 
@@ -23,7 +25,12 @@ app.add_middleware(
 )
 
 # --- DATABASE SETUP ---
-DB_NAME = "analytics.db"
+DATA_DIR = os.path.join(
+    os.environ.get("LOCALAPPDATA", tempfile.gettempdir()),
+    "clean-ai-project",
+)
+os.makedirs(DATA_DIR, exist_ok=True)
+DB_NAME = os.path.join(DATA_DIR, "analytics.db")
 
 def init_db():
     """Initializes the SQLite database to track usage statistics."""
@@ -82,10 +89,25 @@ async def get_analytics():
         }
     return {"total_files": 0, "total_mb": 0, "c2pa_destroyed": 0, "avg_time_ms": 0}
 
+@app.get("/api/health")
+async def health_check():
+    return {"ok": True, "c2pa_reader_available": c2pa is not None}
+
 # --- CORE ENDPOINTS ---
 
 @app.post("/api/check")
 async def check_c2pa_metadata(file: UploadFile = File(...)):
+    if c2pa is None:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detected": False,
+                "message": "C2PA reader is not installed",
+                "details": "Install the c2pa Python package to inspect manifests. Sanitizing still works without it.",
+                "manifest": None,
+            },
+        )
+
     image_bytes = await file.read()
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as temp_img:
@@ -157,10 +179,15 @@ async def sanitize_media(file: UploadFile = File(...)):
     img_clean = cv2.merge((b_clean, g, r))
 
     # 4. Encode to response
-    _, encoded_img = cv2.imencode('.png', img_clean)
+    success, encoded_img = cv2.imencode('.png', img_clean)
+    if not success:
+        return Response(status_code=500, content="Could not encode sanitized image")
 
     # 5. Log metrics
     time_taken_ms = (time.time() - start_time) * 1000
     update_stats(file_size, c2pa_found, time_taken_ms)
 
-    return Response(content=encoded_img.tobytes(), media_type="image/png")
+    headers = {
+        "Content-Disposition": f'attachment; filename="sanitized_{os.path.splitext(file.filename or "image")[0]}.png"'
+    }
+    return Response(content=encoded_img.tobytes(), media_type="image/png", headers=headers)
