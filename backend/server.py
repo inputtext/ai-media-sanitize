@@ -1,18 +1,16 @@
 from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import Response, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from typing import List  # <-- NEW: Required for batch file lists
+from typing import List
 from fastapi.staticfiles import StaticFiles
-import zipfile         # <-- NEW: Required to create the .zip download
+import zipfile
 import cv2
 import numpy as np
-from PIL import Image
 import io
 import os
 import tempfile
 import sqlite3
 import time
-
 
 try:
     import c2pa
@@ -50,14 +48,12 @@ def init_db():
             total_time_ms REAL
         )
     ''')
-    # Insert initial row if it doesn't exist
     cursor.execute('SELECT COUNT(*) FROM stats')
     if cursor.fetchone()[0] == 0:
         cursor.execute('INSERT INTO stats (total_files, total_bytes, c2pa_destroyed, total_time_ms) VALUES (0, 0, 0, 0)')
     conn.commit()
     conn.close()
 
-# Run DB initialization on startup
 init_db()
 
 def update_stats(file_size, c2pa_found, time_ms):
@@ -79,48 +75,6 @@ def update_stats(file_size, c2pa_found, time_ms):
     finally:
         if 'conn' in locals():
             conn.close() # Guarantees the DB never locks!
-    """Updates the persistent SQLite tracking metrics safely."""
-    try:
-        conn = sqlite3.connect("analytics.db", timeout=10)
-        cursor = conn.cursor()
-
-        cursor.execute('''
-            UPDATE stats SET
-            total_files = total_files + 1,
-            total_bytes = total_bytes + ?,
-            c2pa_destroyed = c2pa_destroyed + ?,
-            total_time_ms = total_time_ms + ?
-            WHERE id = 1
-        ''', (file_size, 1 if c2pa_found else 0, time_ms))
-
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"Database write skipped: {e}")
-    try:
-        conn = sqlite3.connect("analytics.db", timeout=10)
-        cursor = conn.cursor()
-        cursor.execute("""
-            INSERT INTO stats (total_files, total_bytes, c2pa_destroyed, total_time_ms)
-            VALUES (1, ?, ?, ?)
-        """, (file_size, 1 if c2pa_found else 0, time_ms))
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"Database write skipped: {e}")
-    """Updates the persistent SQLite tracking metrics."""
-    conn = sqlite3.connect(DB_NAME)
-    cursor = conn.cursor()
-    cursor.execute('''
-        UPDATE stats SET
-        total_files = total_files + 1,
-        total_bytes = total_bytes + ?,
-        c2pa_destroyed = c2pa_destroyed + ?,
-        total_time_ms = total_time_ms + ?
-        WHERE id = 1
-    ''', (file_size, 1 if c2pa_found else 0, time_ms));
-    conn.commit()
-    conn.close()
 
 @app.get("/api/analytics")
 async def get_analytics():
@@ -145,15 +99,11 @@ async def get_analytics():
 async def health_check():
     return {"ok": True, "c2pa_reader_available": c2pa is not None}
 
-# --- CORE ENDPOINTS ---
-
-
 @app.post("/api/check")
 async def check_c2pa_metadata(file: UploadFile = File(...)):
     """Scans the image using raw binary analysis to prevent Rust-engine crashes."""
     image_bytes = await file.read()
 
-    # Pure Python binary scan (zero risk of server crashes)
     has_jumbf = b"JUMBF" in image_bytes
     has_c2pa = b"c2pa" in image_bytes
 
@@ -182,14 +132,13 @@ async def check_c2pa_metadata(file: UploadFile = File(...)):
                 "manifest": None
             }
         )
+
 @app.post("/api/sanitize")
 def sanitize_media(file: UploadFile = File(...)):
     start_time = time.time()
 
-    # Synchronous read prevents Event Loop blocking
     image_bytes = file.file.read()
     file_size = len(image_bytes)
-
     c2pa_found = b"JUMBF" in image_bytes or b"c2pa" in image_bytes
 
     img_array = np.frombuffer(image_bytes, np.uint8)
@@ -198,15 +147,12 @@ def sanitize_media(file: UploadFile = File(...)):
     if img is None:
         return Response(status_code=400, content="Invalid Image")
 
-    # --- RENDER OOM MEMORY PROTECTION ---
-    # Downscales the image before heavy math so the server doesn't crash
     max_dim = 800
     h, w = img.shape[:2]
     if max(h, w) > max_dim:
         scale = max_dim / max(h, w)
         img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
 
-    # 3. FFT Phase Shift Logic
     b, g, r = cv2.split(img)
     dft = cv2.dft(np.float32(b), flags=cv2.DFT_COMPLEX_OUTPUT)
     dft_shift = np.fft.fftshift(dft)
@@ -236,9 +182,9 @@ def sanitize_media(file: UploadFile = File(...)):
         "Content-Disposition": f'attachment; filename="sanitized_{os.path.splitext(file.filename or "image")[0]}.png"'
     }
     return Response(content=encoded_img.tobytes(), media_type="image/png", headers=headers)
+
 @app.post("/api/sanitize/batch")
 async def sanitize_batch(files: List[UploadFile] = File(...)):
-    """Processes multiple images in RAM and returns a single ZIP file."""
     try:
         zip_buffer = io.BytesIO()
 
@@ -252,12 +198,9 @@ async def sanitize_batch(files: List[UploadFile] = File(...)):
                 img_array = np.frombuffer(image_bytes, np.uint8)
                 img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
 
-                # Skip invalid files gracefully instead of crashing
                 if img is None:
-                    print(f"Skipped {file.filename}: Invalid image format.")
                     continue
 
-                # FFT Phase Shift
                 b, g, r = cv2.split(img)
                 dft = cv2.dft(np.float32(b), flags=cv2.DFT_COMPLEX_OUTPUT)
                 dft_shift = np.fft.fftshift(dft)
@@ -274,10 +217,8 @@ async def sanitize_batch(files: List[UploadFile] = File(...)):
                 img_clean = cv2.merge((np.uint8(img_back), g, r))
                 _, encoded_img = cv2.imencode('.png', img_clean)
 
-                # Log metrics for dashboard
                 update_stats(file_size, c2pa_found, (time.time() - start_time) * 1000)
 
-                # Save to virtual ZIP
                 clean_filename = f"sanitized_{file.filename.split('.')[0]}.png"
                 zip_file.writestr(clean_filename, encoded_img.tobytes())
 
@@ -285,6 +226,6 @@ async def sanitize_batch(files: List[UploadFile] = File(...)):
         return Response(content=zip_buffer.getvalue(), media_type="application/zip")
 
     except Exception as e:
-        print(f"--- BATCH PROCESSING ERROR ---: {str(e)}")
         return Response(status_code=500, content="Internal Server Error during batch processing.")
+
 app.mount("/", StaticFiles(directory="public", html=True), name="public")

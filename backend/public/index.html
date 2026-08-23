@@ -726,16 +726,30 @@
               DROP AI IMAGE TO SANITIZE
             </p>
            <input type="file" id="file-input" style="display: none;" accept="image/jpeg, image/png, image/webp" multiple>
-          </div>
-          <div id="comparison-container" style="display: none; display: flex; gap: 20px; justify-content: center; margin-top: 20px;">
-    <div style="text-align: center;">
-        <h4>ORIGINAL</h4>
-        <img id="original-img" src="" alt="Original" style="max-width: 300px; border: 2px solid black;">
+          <!-- BRUTALIST COMPARISON CONTAINER -->
+<div id="comparison-container" style="display: none; flex-direction: column; align-items: center; padding: 20px;">
+
+    <div style="display: flex; justify-content: center; gap: 40px; flex-wrap: wrap; width: 100%;">
+
+        <!-- ORIGINAL IMAGE -->
+        <div style="display: flex; flex-direction: column; align-items: center;">
+            <h4 style="font-weight: 800; letter-spacing: 2px; margin-bottom: 15px;">ORIGINAL</h4>
+            <img id="original-img" src="" alt="Original" style="max-width: 100%; width: 350px; border: 4px solid #1a1a1a; box-shadow: 8px 8px 0px #1a1a1a; background: #fff; object-fit: contain;">
+        </div>
+
+        <!-- CLEANED IMAGE -->
+        <div style="display: flex; flex-direction: column; align-items: center;">
+            <h4 style="font-weight: 800; letter-spacing: 2px; margin-bottom: 15px;">CLEANED</h4>
+            <img id="sanitized-img" src="" alt="Cleaned" style="max-width: 100%; width: 350px; border: 4px solid #1a1a1a; box-shadow: 8px 8px 0px #1a1a1a; background: #fff; object-fit: contain;">
+        </div>
+
     </div>
-    <div style="text-align: center;">
-        <h4>CLEANED</h4>
-        <img id="sanitized-img" src="" alt="Cleaned" style="max-width: 300px; border: 2px solid black;">
-    </div>
+
+    <!-- RESET BUTTON -->
+    <button onclick="window.location.reload()" style="margin-top: 40px; padding: 12px 24px; font-weight: 800; font-size: 16px; border: 4px solid #1a1a1a; box-shadow: 6px 6px 0px #1a1a1a; cursor: pointer; background: #b8c6db; text-transform: uppercase; transition: all 0.1s ease;">
+        Reset / Upload Another
+    </button>
+
 </div>
 
 
@@ -1213,7 +1227,7 @@
         }
 
     /* for 1 file sanitization */
-      async function runSanitization(formData, file) {
+    async function runSanitization(formData, file) {
     try {
         const response = await fetch('/api/sanitize', {
             method: 'POST',
@@ -1229,14 +1243,15 @@
         const blob = await response.blob();
         const cleanedUrl = URL.createObjectURL(blob);
 
-        // Update UI with comparison images
         document.getElementById('original-img').src = URL.createObjectURL(file);
         document.getElementById('sanitized-img').src = cleanedUrl;
 
         downloadLink.href = cleanedUrl;
         downloadLink.download = `sanitized_${file.name}`;
 
-        // Hide loader and show result
+        // FIX: Define the missing comparisonContainer variable here
+        const comparisonContainer = document.getElementById('comparison-container');
+
         gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
             processingUI.style.display = 'none';
             comparisonContainer.style.display = 'flex';
@@ -1249,6 +1264,7 @@
         alert("Network Error: Could not reach the server.");
         resetUI();
     }
+
 }
       /* for multiple files /batch fiile sanitization */
       async function runBatchSanitization(formData, count) {
