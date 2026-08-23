@@ -11,6 +11,8 @@ import os
 import tempfile
 import sqlite3
 import time
+from PIL import Image
+
 
 try:
     import c2pa
@@ -99,7 +101,76 @@ async def get_analytics():
 async def health_check():
     return {"ok": True, "c2pa_reader_available": c2pa is not None}
 
+from PIL import Image
+import io
+
 @app.post("/api/check")
+async def check_c2pa_metadata(file: UploadFile = File(...)):
+    """Hybrid Scanner: Checks EXIF, PNG Chunks, and Raw Binary."""
+    image_bytes = await file.read()
+    lower_bytes = image_bytes.lower()
+
+    # 1. The Fallback: Raw Binary Search (Catches basic C2PA & SynthID)
+    has_c2pa = b"c2pa" in lower_bytes
+    has_synthid = b"synthid" in lower_bytes
+
+    ai_metadata_found = False
+    trigger_source = "Unknown"
+
+    # 2. THE UPGRADE: Deep Metadata Extraction
+    try:
+        # Load the image in-memory to read chunks without saving it
+        img = Image.open(io.BytesIO(image_bytes))
+
+        # A. Check PNG Text Chunks (Catches Stable Diffusion, ComfyUI, NovelAI)
+        if img.info:
+            if "parameters" in img.info:
+                ai_metadata_found = True
+                trigger_source = "Stable Diffusion (AUTOMATIC1111) Parameters"
+            elif "prompt" in img.info or "workflow" in img.info:
+                ai_metadata_found = True
+                trigger_source = "ComfyUI Node Graph"
+
+        # B. Check EXIF Data (Catches DALL-E and standard tools)
+        exif_data = img.getexif()
+        if exif_data:
+            # Tag 305 is the standard EXIF slot for 'Software'
+            if 305 in exif_data:
+                software_tag = str(exif_data[305]).lower()
+                if "dall-e" in software_tag or "midjourney" in software_tag:
+                    ai_metadata_found = True
+                    trigger_source = str(exif_data[305])
+
+    except Exception as e:
+        print(f"Pillow extraction failed, falling back to byte search: {e}")
+
+    # 3. Final Decision Logic
+    if has_c2pa or has_synthid or ai_metadata_found:
+        if not ai_metadata_found:
+            trigger_source = "Google SynthID" if has_synthid else "C2PA Manifest"
+
+        return JSONResponse(
+            status_code=200,
+            content={
+                "detected": True,
+                "message": "⚠️ AI PROVENANCE DETECTED",
+                "details": f"AI footprints ({trigger_source}) were found in the file structure.",
+                "manifest": {
+                    "Scan Method": "Hybrid Dictionary & Binary Search",
+                    "Primary Signature": trigger_source,
+                }
+            }
+        )
+    else:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "detected": False,
+                "message": "✅ NO AI DATA FOUND",
+                "details": "This file is clean. No known AI signatures were detected.",
+                "manifest": None
+            }
+        )
 async def check_c2pa_metadata(file: UploadFile = File(...)):
     """Scans the image using raw binary analysis with strict AI provenance signatures."""
     image_bytes = await file.read()

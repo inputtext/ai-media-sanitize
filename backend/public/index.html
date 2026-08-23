@@ -16,37 +16,29 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
     <style>
-      /* 1. Base transition for a smooth but snappy feel */
-      .button-group button {
-        transition:
-          transform 0.1s ease,
-          box-shadow 0.1s ease,
-          filter 0.1s ease;
-      }
+        /* Target buttons directly and override GSAP inline transforms */
+        /* 1. Explicit Resting State for all buttons */
+#btn-analyze,
+#btn-sanitize,
+.button-group button {
+    box-shadow: 4px 4px 0px #000 !important;
+    transition: transform 0.05s ease, box-shadow 0.05s ease !important;
+}
 
-      /* 2. Hover effect for active buttons (lights up slightly) */
-      .button-group button:not(:disabled):hover {
-        filter: brightness(1.05);
-        cursor: pointer;
-      }
+/* 2. Hover State */
+#btn-analyze:not(:disabled):hover,
+.button-group button:not(:disabled):hover {
+    cursor: pointer;
+    filter: brightness(1.05);
+}
 
-      /* 3. THE BRUTALIST PRESS ANIMATION */
-      .button-group button:not(:disabled):active {
-        /* Pushes the button down and to the right */
-        transform: translate(4px, 4px);
-        /* Instantly kills the shadow so it looks physically pushed in */
-        box-shadow: 0px 0px 0px #1a1a1a !important;
-      }
-
-      /* 4. Keeps the grayed-out buttons completely frozen */
-      .button-group button:disabled {
-        border-color: #a0a0a0;
-        color: #a0a0a0;
-        background-color: transparent;
-        box-shadow: none;
-        transform: none !important; /* Prevents pressing */
-        cursor: not-allowed;
-      }
+/* 3. Forced Physical Active Press */
+#btn-analyze:not(:disabled):active,
+.button-group button:not(:disabled):active,
+.btn-pressed {
+    transform: translate(4px, 4px) !important;
+    box-shadow: 0px 0px 0px #000 !important;
+}
 
       /* --- FULL SCREEN MODAL --- */
       .neobrutal-modal {
@@ -1664,6 +1656,13 @@
           },
         });
       }
+      document.querySelectorAll('.button-group button, #btn-analyze').forEach(button => {
+    button.addEventListener('mousedown', () => {
+        if (!button.disabled) button.classList.add('btn-pressed');
+    });
+    button.addEventListener('mouseup', () => button.classList.remove('btn-pressed'));
+    button.addEventListener('mouseleave', () => button.classList.remove('btn-pressed'));
+});
     </script>
     <!-- NEW SECTION 4: SYSTEM METRICS DASHBOARD -->
     <section class="dashboard-section">
