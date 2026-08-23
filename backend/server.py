@@ -60,7 +60,18 @@ def init_db():
 # Run DB initialization on startup
 init_db()
 
-def update_stats(file_size: int, c2pa_found: bool, time_taken_ms: float):
+def update_stats(file_size, c2pa_found, time_ms):
+    try:
+        conn = sqlite3.connect("analytics.db", timeout=10)
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO stats (total_files, total_bytes, c2pa_destroyed, total_time_ms)
+            VALUES (1, ?, ?, ?)
+        """, (file_size, 1 if c2pa_found else 0, time_ms))
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"Database write skipped: {e}")
     """Updates the persistent SQLite tracking metrics."""
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
@@ -379,4 +390,4 @@ async def sanitize_batch(files: List[UploadFile] = File(...)):
 
     zip_buffer.seek(0)
     return Response(content=zip_buffer.getvalue(), media_type="application/zip")
-app.mount("/", StaticFiles(directory="public", html=True), name="public")   
+app.mount("/", StaticFiles(directory="public", html=True), name="public")
