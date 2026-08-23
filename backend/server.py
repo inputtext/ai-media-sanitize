@@ -101,23 +101,74 @@ async def health_check():
 
 @app.post("/api/check")
 async def check_c2pa_metadata(file: UploadFile = File(...)):
-    """Scans the image using raw binary analysis to prevent Rust-engine crashes."""
+    """Scans the image using raw binary analysis with strict AI provenance signatures."""
     image_bytes = await file.read()
+    lower_bytes = image_bytes.lower()
 
-    has_jumbf = b"JUMBF" in image_bytes
-    has_c2pa = b"c2pa" in image_bytes
+    # STRICT SEARCH: We no longer trigger on JUMBF alone.
+    # We look specifically for the C2PA standard or Google's SynthID
+    has_c2pa = b"c2pa" in lower_bytes
+    has_synthid = b"synthid" in lower_bytes
 
-    if has_jumbf or has_c2pa:
+    # We can also look for standard AI engine watermarks (optional but helpful)
+    has_midjourney = b"midjourney" in lower_bytes
+    has_dalle = b"dall-e" in lower_bytes or b"openai" in lower_bytes
+
+    if has_c2pa or has_synthid or has_midjourney or has_dalle:
+
+        # Figure out exactly what triggered it
+        trigger_source = "C2PA Manifest"
+        if has_synthid: trigger_source = "Google SynthID"
+        elif has_midjourney: trigger_source = "Midjourney Watermark"
+        elif has_dalle: trigger_source = "OpenAI Watermark"
+
         return JSONResponse(
             status_code=200,
             content={
                 "detected": True,
-                "message": "⚠️ C2PA MANIFEST DETECTED",
-                "details": "Cryptographic provenance headers (JUMBF/C2PA) were found in the binary stream.",
+                "message": "⚠️ AI PROVENANCE DETECTED",
+                "details": f"Cryptographic AI headers ({trigger_source}) were found in the binary stream.",
                 "manifest": {
                     "Scan Method": "Deep Binary Byte Search",
-                    "JUMBF Header Status": "Present" if has_jumbf else "Missing",
-                    "C2PA Header Status": "Present" if has_c2pa else "Missing",
+                    "Primary Signature": trigger_source,
+                    "Recommendation": "Run Sanitizer to strip metadata blocks."
+                }
+            }
+        )
+    else:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "detected": False,
+                "message": "✅ NO AI DATA FOUND",
+                "details": "This file is clean. No C2PA or known AI generator signatures were detected.",
+                "manifest": None
+            }
+        )
+async def check_c2pa_metadata(file: UploadFile = File(...)):
+    """Scans the image using raw binary analysis to prevent Rust-engine crashes."""
+    image_bytes = await file.read()
+
+    # Convert binary to lowercase for a case-insensitive, bulletproof search
+    lower_bytes = image_bytes.lower()
+
+    # Check for all major AI provenance signatures
+    has_jumbf = b"jumbf" in lower_bytes
+    has_c2pa = b"c2pa" in lower_bytes
+    has_synthid = b"synthid" in lower_bytes # Catches Google's AI watermark
+
+    if has_jumbf or has_c2pa or has_synthid:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "detected": True,
+                "message": "⚠️ AI PROVENANCE MANIFEST DETECTED",
+                "details": "Cryptographic headers (C2PA/JUMBF/SynthID) were found in the binary stream.",
+                "manifest": {
+                    "Scan Method": "Deep Binary Byte Search",
+                    "JUMBF Structure": "Present" if has_jumbf else "Missing",
+                    "C2PA Signature": "Present" if has_c2pa else "Missing",
+                    "SynthID Watermark": "Present" if has_synthid else "Missing",
                     "Recommendation": "Run Sanitizer to strip metadata blocks."
                 }
             }
@@ -132,7 +183,6 @@ async def check_c2pa_metadata(file: UploadFile = File(...)):
                 "manifest": None
             }
         )
-
 @app.post("/api/sanitize")
 def sanitize_media(file: UploadFile = File(...)):
     start_time = time.time()

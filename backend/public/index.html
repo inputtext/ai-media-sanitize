@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AI Media Sanitizer | Neobrutalism</title>
+    <title>AI Media Sanitizer</title>
     <link
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700;900&display=swap"
       rel="stylesheet"
@@ -16,49 +16,112 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
     <style>
-        /* --- FULL SCREEN MODAL --- */
-        .neobrutal-modal {
-            position: fixed;
-            top: 0; left: 0; width: 100vw; height: 100vh;
-            background: rgba(0, 0, 0, 0.6);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-            backdrop-filter: blur(8px);
-        }
+      /* 1. Base transition for a smooth but snappy feel */
+      .button-group button {
+        transition:
+          transform 0.1s ease,
+          box-shadow 0.1s ease,
+          filter 0.1s ease;
+      }
 
-        .modal-content {
-            background: var(--card-bg);
-            border: var(--border);
-            border-radius: 16px;
-            width: 90%;
-            max-width: 800px;
-            max-height: 85vh;
-            overflow-y: auto;
-            padding: 3rem;
-            box-shadow: 16px 16px 0px var(--black);
-            position: relative;
-            transform: scale(0.8) translateY(50px);
-            opacity: 0;
-        }
+      /* 2. Hover effect for active buttons (lights up slightly) */
+      .button-group button:not(:disabled):hover {
+        filter: brightness(1.05);
+        cursor: pointer;
+      }
 
-        .close-btn {
-            position: absolute;
-            top: 1.5rem; right: 1.5rem;
-            background: var(--pastel-pink);
-            border: var(--border);
-            font-size: 1.5rem; font-weight: 900;
-            cursor: pointer; padding: 0.5rem 1rem;
-            box-shadow: 4px 4px 0px var(--black);
-            transition: transform 0.2s;
-        }
-        .close-btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0px var(--black); }
+      /* 3. THE BRUTALIST PRESS ANIMATION */
+      .button-group button:not(:disabled):active {
+        /* Pushes the button down and to the right */
+        transform: translate(4px, 4px);
+        /* Instantly kills the shadow so it looks physically pushed in */
+        box-shadow: 0px 0px 0px #1a1a1a !important;
+      }
 
-        .modal-title { font-size: 3rem; font-weight: 900; margin-bottom: 1.5rem; text-transform: uppercase; display: inline-block; border-bottom: 4px solid var(--black); }
-        .modal-body { font-size: 1.15rem; line-height: 1.8; font-weight: 600; }
-        .modal-body h4 { font-size: 1.5rem; margin-top: 1.5rem; font-weight: 900; background: var(--bg-color); display: inline-block; padding: 0.2rem 0.5rem; border: 2px solid var(--black); }
-        .modal-body p { margin-bottom: 1rem; margin-top: 0.5rem; }
+      /* 4. Keeps the grayed-out buttons completely frozen */
+      .button-group button:disabled {
+        border-color: #a0a0a0;
+        color: #a0a0a0;
+        background-color: transparent;
+        box-shadow: none;
+        transform: none !important; /* Prevents pressing */
+        cursor: not-allowed;
+      }
+
+      /* --- FULL SCREEN MODAL --- */
+      .neobrutal-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0, 0, 0, 0.6);
+        display: none;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+        backdrop-filter: blur(8px);
+      }
+
+      .modal-content {
+        background: var(--card-bg);
+        border: var(--border);
+        border-radius: 16px;
+        width: 90%;
+        max-width: 800px;
+        max-height: 85vh;
+        overflow-y: auto;
+        padding: 3rem;
+        box-shadow: 16px 16px 0px var(--black);
+        position: relative;
+        transform: scale(0.8) translateY(50px);
+        opacity: 0;
+      }
+
+      .close-btn {
+        position: absolute;
+        top: 1.5rem;
+        right: 1.5rem;
+        background: var(--pastel-pink);
+        border: var(--border);
+        font-size: 1.5rem;
+        font-weight: 900;
+        cursor: pointer;
+        padding: 0.5rem 1rem;
+        box-shadow: 4px 4px 0px var(--black);
+        transition: transform 0.2s;
+      }
+      .close-btn:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 6px 6px 0px var(--black);
+      }
+
+      .modal-title {
+        font-size: 3rem;
+        font-weight: 900;
+        margin-bottom: 1.5rem;
+        text-transform: uppercase;
+        display: inline-block;
+        border-bottom: 4px solid var(--black);
+      }
+      .modal-body {
+        font-size: 1.15rem;
+        line-height: 1.8;
+        font-weight: 600;
+      }
+      .modal-body h4 {
+        font-size: 1.5rem;
+        margin-top: 1.5rem;
+        font-weight: 900;
+        background: var(--bg-color);
+        display: inline-block;
+        padding: 0.2rem 0.5rem;
+        border: 2px solid var(--black);
+      }
+      .modal-body p {
+        margin-bottom: 1rem;
+        margin-top: 0.5rem;
+      }
       /* --- SECTION 4: DASHBOARD STATS --- */
       .dashboard-section {
         padding: 6rem 2rem;
@@ -570,36 +633,38 @@
         z-index: 2;
       }
 
-     .pipeline-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 0; /* Remove the gap entirely so the pipes can connect */
-            max-width: 900px;
-            width: 100%;
-        }
+      .pipeline-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0; /* Remove the gap entirely so the pipes can connect */
+        max-width: 900px;
+        width: 100%;
+      }
 
-        .pipeline-node {
-            background: var(--card-bg);
-            border: var(--border);
-            border-radius: 12px;
-            padding: 1.8rem 2.5rem;
-            width: 100%;
-            box-shadow: var(--shadow);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            transition: transform 0.2s, box-shadow 0.2s;
+      .pipeline-node {
+        background: var(--card-bg);
+        border: var(--border);
+        border-radius: 12px;
+        padding: 1.8rem 2.5rem;
+        width: 100%;
+        box-shadow: var(--shadow);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
 
-            /* NEW: Force the card to sit on the top layer */
-            position: relative;
-            z-index: 2;
-        }
+        /* NEW: Force the card to sit on the top layer */
+        position: relative;
+        z-index: 2;
+      }
 
       .pipeline-node:hover {
-            transform: scale(1.02);
-            box-shadow: var(--shadow-hover);
-        }
+        transform: scale(1.02);
+        box-shadow: var(--shadow-hover);
+      }
 
       .node-number {
         font-size: 2.2rem;
@@ -643,15 +708,15 @@
 
       /* Replaced the text arrow with a physical Neobrutalist connecting pipe */
       .pipeline-connector {
-            width: 12px;
-            height: 40px;
-            background-color: var(--black);
+        width: 12px;
+        height: 40px;
+        background-color: var(--black);
 
-            /* NEW: Tuck the pipe underneath the cards */
-            position: relative;
-            z-index: 1;
-            margin: -4px 0; /* Pulls the pipe slightly behind the card borders */
-        }
+        /* NEW: Tuck the pipe underneath the cards */
+        position: relative;
+        z-index: 1;
+        margin: -4px 0; /* Pulls the pipe slightly behind the card borders */
+      }
 
       @media (max-width: 768px) {
         h1,
@@ -725,33 +790,117 @@
             <p class="upload-text" id="upload-text">
               DROP AI IMAGE TO SANITIZE
             </p>
-           <input type="file" id="file-input" style="display: none;" accept="image/jpeg, image/png, image/webp" multiple>
+            <input
+              type="file"
+              id="file-input"
+              style="display: none"
+              accept="image/jpeg, image/png, image/webp"
+              multiple
+            />
+          </div>
           <!-- BRUTALIST COMPARISON CONTAINER -->
-<div id="comparison-container" style="display: none; flex-direction: column; align-items: center; padding: 20px;">
+          <div
+            id="comparison-container"
+            style="
+              display: none;
+              flex-direction: column;
+              align-items: center;
+              padding: 20px;
+            "
+          >
+            <div
+              style="
+                display: flex;
+                justify-content: center;
+                gap: 40px;
+                flex-wrap: wrap;
+                width: 100%;
+              "
+            >
+              <!-- ORIGINAL IMAGE -->
+              <div
+                style="
+                  display: flex;
+                  flex-direction: column;
+                  align-items: center;
+                "
+              >
+                <h4
+                  style="
+                    font-weight: 800;
+                    letter-spacing: 2px;
+                    margin-bottom: 15px;
+                  "
+                >
+                  ORIGINAL
+                </h4>
+                <img
+                  id="original-img"
+                  src=""
+                  alt="Original"
+                  style="
+                    max-width: 100%;
+                    width: 350px;
+                    border: 4px solid #1a1a1a;
+                    box-shadow: 8px 8px 0px #1a1a1a;
+                    background: #fff;
+                    object-fit: contain;
+                  "
+                />
+              </div>
 
-    <div style="display: flex; justify-content: center; gap: 40px; flex-wrap: wrap; width: 100%;">
+              <!-- CLEANED IMAGE -->
+              <div
+                style="
+                  display: flex;
+                  flex-direction: column;
+                  align-items: center;
+                "
+              >
+                <h4
+                  style="
+                    font-weight: 800;
+                    letter-spacing: 2px;
+                    margin-bottom: 15px;
+                  "
+                >
+                  CLEANED
+                </h4>
+                <img
+                  id="sanitized-img"
+                  src=""
+                  alt="Cleaned"
+                  style="
+                    max-width: 100%;
+                    width: 350px;
+                    border: 4px solid #1a1a1a;
+                    box-shadow: 8px 8px 0px #1a1a1a;
+                    background: #fff;
+                    object-fit: contain;
+                  "
+                />
+              </div>
+            </div>
 
-        <!-- ORIGINAL IMAGE -->
-        <div style="display: flex; flex-direction: column; align-items: center;">
-            <h4 style="font-weight: 800; letter-spacing: 2px; margin-bottom: 15px;">ORIGINAL</h4>
-            <img id="original-img" src="" alt="Original" style="max-width: 100%; width: 350px; border: 4px solid #1a1a1a; box-shadow: 8px 8px 0px #1a1a1a; background: #fff; object-fit: contain;">
-        </div>
-
-        <!-- CLEANED IMAGE -->
-        <div style="display: flex; flex-direction: column; align-items: center;">
-            <h4 style="font-weight: 800; letter-spacing: 2px; margin-bottom: 15px;">CLEANED</h4>
-            <img id="sanitized-img" src="" alt="Cleaned" style="max-width: 100%; width: 350px; border: 4px solid #1a1a1a; box-shadow: 8px 8px 0px #1a1a1a; background: #fff; object-fit: contain;">
-        </div>
-
-    </div>
-
-    <!-- RESET BUTTON -->
-    <button onclick="window.location.reload()" style="margin-top: 40px; padding: 12px 24px; font-weight: 800; font-size: 16px; border: 4px solid #1a1a1a; box-shadow: 6px 6px 0px #1a1a1a; cursor: pointer; background: #b8c6db; text-transform: uppercase; transition: all 0.1s ease;">
-        Reset / Upload Another
-    </button>
-
-</div>
-
+            <!-- RESET BUTTON -->
+            <button
+              onclick="window.location.reload()"
+              style="
+                margin-top: 40px;
+                padding: 12px 24px;
+                font-weight: 800;
+                font-size: 16px;
+                border: 4px solid #1a1a1a;
+                box-shadow: 6px 6px 0px #1a1a1a;
+                cursor: pointer;
+                background: #b8c6db;
+                text-transform: uppercase;
+                transition: all 0.1s ease;
+              "
+            >
+              Reset / Upload Another
+            </button>
+          </div>
 
           <div id="inspect-result">
             <div class="result-title" id="inspect-title">Checking...</div>
@@ -821,40 +970,72 @@
 
     <!-- PASTEL INFO SECTION -->
     <section class="info-section">
-        <h2 class="section-title gsap-scroll-title">THE INVISIBLE CHAINS</h2>
+      <h2 class="section-title gsap-scroll-title">THE INVISIBLE CHAINS</h2>
 
-        <div class="info-grid">
-            <!-- Added onclick functions and pointer cursors to make them clickable -->
-            <div class="info-card pink-theme gsap-scroll-card" style="cursor: pointer;" onclick="openModal('c2pa')">
-                <h3>C2PA MANIFEST</h3>
-                <p>C2PA embeds cryptographic metadata wrappers inside media files. It details prompt data, model IDs, and generation timestamps.</p>
-                <p><strong>Sanitization:</strong> We strip <code>APP11</code> & <code>caBX</code> metadata headers directly from the binary stream without re-encoding quality loss.</p>
-                <span class="info-tag">HEADER STRIPPING</span>
-            </div>
-
-            <div class="info-card purple-theme gsap-scroll-card" style="cursor: pointer;" onclick="openModal('synthid')">
-                <h3>GOOGLE SYNTHID</h3>
-                <p>SynthID uses neural steganography to bake invisible high-frequency watermarks into raw pixel arrays that survive basic cropping.</p>
-                <p><strong>Disruption:</strong> We project pixels into spatial frequency space via 2D Fast Fourier Transform (FFT) and inject controlled phase noise.</p>
-                <span class="info-tag">FFT PHASE SHIFT</span>
-            </div>
-
-            <div class="info-card green-theme gsap-scroll-card" style="cursor: pointer;" onclick="openModal('pipeline')">
-                <h3>ZERO LOSS PIPELINE</h3>
-                <p>Preserving image sharpness is critical. Our algorithm protects low-frequency structural shapes while executing phase modification.</p>
-                <p><strong>Guaranteed Quality:</strong> OpenCV high-pass masks shield visual colors and lines while eliminating tracking vectors.</p>
-                <span class="info-tag">HIGH-PASS MASKING</span>
-            </div>
+      <div class="info-grid">
+        <!-- Added onclick functions and pointer cursors to make them clickable -->
+        <div
+          class="info-card pink-theme gsap-scroll-card"
+          style="cursor: pointer"
+          onclick="openModal('c2pa')"
+        >
+          <h3>C2PA MANIFEST</h3>
+          <p>
+            C2PA embeds cryptographic metadata wrappers inside media files. It
+            details prompt data, model IDs, and generation timestamps.
+          </p>
+          <p>
+            <strong>Sanitization:</strong> We strip <code>APP11</code> &
+            <code>caBX</code> metadata headers directly from the binary stream
+            without re-encoding quality loss.
+          </p>
+          <span class="info-tag">HEADER STRIPPING</span>
         </div>
 
-        <!-- THE HIDDEN MODAL OVERLAY (Must be inside or right after the section) -->
-        <div id="info-modal" class="neobrutal-modal">
-            <div class="modal-content" id="modal-content">
-                <button class="close-btn" onclick="closeModal()">✖</button>
-                <h2 id="modal-title" class="modal-title">TITLE</h2>
-                <div id="modal-body" class="modal-body">Content goes here...</div>
-            </div>
+        <div
+          class="info-card purple-theme gsap-scroll-card"
+          style="cursor: pointer"
+          onclick="openModal('synthid')"
+        >
+          <h3>GOOGLE SYNTHID</h3>
+          <p>
+            SynthID uses neural steganography to bake invisible high-frequency
+            watermarks into raw pixel arrays that survive basic cropping.
+          </p>
+          <p>
+            <strong>Disruption:</strong> We project pixels into spatial
+            frequency space via 2D Fast Fourier Transform (FFT) and inject
+            controlled phase noise.
+          </p>
+          <span class="info-tag">FFT PHASE SHIFT</span>
         </div>
+
+        <div
+          class="info-card green-theme gsap-scroll-card"
+          style="cursor: pointer"
+          onclick="openModal('pipeline')"
+        >
+          <h3>ZERO LOSS PIPELINE</h3>
+          <p>
+            Preserving image sharpness is critical. Our algorithm protects
+            low-frequency structural shapes while executing phase modification.
+          </p>
+          <p>
+            <strong>Guaranteed Quality:</strong> OpenCV high-pass masks shield
+            visual colors and lines while eliminating tracking vectors.
+          </p>
+          <span class="info-tag">HIGH-PASS MASKING</span>
+        </div>
+      </div>
+
+      <!-- THE HIDDEN MODAL OVERLAY (Must be inside or right after the section) -->
+      <div id="info-modal" class="neobrutal-modal">
+        <div class="modal-content" id="modal-content">
+          <button class="close-btn" onclick="closeModal()">✖</button>
+          <h2 id="modal-title" class="modal-title">TITLE</h2>
+          <div id="modal-body" class="modal-body">Content goes here...</div>
+        </div>
+      </div>
     </section>
 
     <!-- NEW SECTION 3: SYSTEM ARCHITECTURE PIPELINE -->
@@ -945,10 +1126,7 @@
       </div>
     </section>
 
-
-
     <script>
-
       // --- 1. THREE.JS 3D BACKGROUND ---
       const canvas = document.getElementById("webgl-canvas");
       const scene = new THREE.Scene();
@@ -1145,161 +1323,214 @@
           `${e.target.value}%`;
       });
 
-      fileInput.addEventListener('change', async (e) => {
-            const files = e.target.files;
-            if (files.length === 0) return;
+      fileInput.addEventListener("change", async (e) => {
+        const files = e.target.files;
+        if (files.length === 0) return;
 
-            document.querySelector('.mode-toggle').style.display = 'none';
+        document.querySelector(".mode-toggle").style.display = "none";
 
-            gsap.to(dropZone, { opacity: 0, duration: 0.2, onComplete: () => {
-                dropZone.style.display = 'none';
-                processingUI.style.display = 'block';
-                document.getElementById('status-text').innerText = files.length > 1 ? `PROCESSING ${files.length} FILES...` : "UPLOADING DATA...";
-                gsap.fromTo(processingUI, { opacity: 0 }, { opacity: 1, duration: 0.3 });
-            }});
-
-            const formData = new FormData();
-
-            if (currentMode === 'sanitize') {
-                if (files.length === 1) {
-                    formData.append('file', files[0]);
-                    runSanitization(formData, files[0]);
-                } else {
-                    for (let i = 0; i < files.length; i++) {
-                        formData.append('files', files[i]);
-                    }
-                    runBatchSanitization(formData, files.length);
-                }
-            } else {
-                formData.append('file', files[0]);
-                runInspection(formData);
-            }
+        gsap.to(dropZone, {
+          opacity: 0,
+          duration: 0.2,
+          onComplete: () => {
+            dropZone.style.display = "none";
+            processingUI.style.display = "block";
+            document.getElementById("status-text").innerText =
+              files.length > 1
+                ? `PROCESSING ${files.length} FILES...`
+                : "UPLOADING DATA...";
+            gsap.fromTo(
+              processingUI,
+              { opacity: 0 },
+              { opacity: 1, duration: 0.3 },
+            );
+          },
         });
+
+        const formData = new FormData();
+
+        if (currentMode === "sanitize") {
+          if (files.length === 1) {
+            formData.append("file", files[0]);
+            runSanitization(formData, files[0]);
+          } else {
+            for (let i = 0; i < files.length; i++) {
+              formData.append("files", files[i]);
+            }
+            runBatchSanitization(formData, files.length);
+          }
+        } else {
+          formData.append("file", files[0]);
+          runInspection(formData);
+        }
+      });
 
       async function runInspection(formData) {
-            try {
-                const response = await fetch('/api/check', { method: 'POST', body: formData });
+        try {
+          const response = await fetch("/api/check", {
+            method: "POST",
+            body: formData,
+          });
 
-                // NEW: Check if the server rejected the file before trying to parse the JSON
-                if (!response.ok) {
-                    alert("Server Error: The backend encountered an issue reading this file's metadata.");
-                    resetUI();
-                    return; // Stop the function here
+          // NEW: Check if the server rejected the file before trying to parse the JSON
+          if (!response.ok) {
+            alert(
+              "Server Error: The backend encountered an issue reading this file's metadata.",
+            );
+            resetUI();
+            return; // Stop the function here
+          }
+
+          const data = await response.json();
+
+          setTimeout(() => {
+            gsap.to(processingUI, {
+              opacity: 0,
+              duration: 0.2,
+              onComplete: () => {
+                processingUI.style.display = "none";
+
+                inspectResult.style.display = "block";
+                inspectResult.style.background = data.detected
+                  ? "var(--pastel-pink)"
+                  : "var(--pastel-green)";
+
+                document.getElementById("inspect-title").innerText =
+                  data.message;
+                document.getElementById("inspect-details").innerText =
+                  data.details;
+
+                const terminal = document.getElementById("json-terminal");
+                const jsonOutput = document.getElementById("json-output");
+
+                if (data.detected && data.manifest) {
+                  terminal.style.display = "block";
+                  jsonOutput.innerText = JSON.stringify(data.manifest, null, 2);
+                } else {
+                  terminal.style.display = "none";
+                  jsonOutput.innerText = "";
                 }
 
-                const data = await response.json();
+                actionButtons.style.display = "flex";
+                downloadLink.style.display = "none"; // Hide download on inspect mode
 
-                setTimeout(() => {
-                    gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
-                        processingUI.style.display = 'none';
-
-                        inspectResult.style.display = 'block';
-                        inspectResult.style.background = data.detected ? 'var(--pastel-pink)' : 'var(--pastel-green)';
-
-                        document.getElementById('inspect-title').innerText = data.message;
-                        document.getElementById('inspect-details').innerText = data.details;
-
-                        const terminal = document.getElementById('json-terminal');
-                        const jsonOutput = document.getElementById('json-output');
-
-                        if (data.detected && data.manifest) {
-                            terminal.style.display = 'block';
-                            jsonOutput.innerText = JSON.stringify(data.manifest, null, 2);
-                        } else {
-                            terminal.style.display = 'none';
-                            jsonOutput.innerText = "";
-                        }
-
-                        actionButtons.style.display = 'flex';
-                        downloadLink.style.display = 'none'; // Hide download on inspect mode
-
-                        gsap.fromTo(inspectResult, { opacity: 0 }, { opacity: 1, duration: 0.3 });
-                        gsap.fromTo(actionButtons, { opacity: 0 }, { opacity: 1, duration: 0.3, delay: 0.1 });
-                    }});
-                }, 1500);
-
-            } catch (error) {
-                // If the server actually crashed and went offline, this catches it
-                console.error("Inspection Fetch Error:", error);
-                alert("Connection Error: The Python server crashed. Check your VS Code terminal for the red error log!");
-                resetUI();
-            }
+                gsap.fromTo(
+                  inspectResult,
+                  { opacity: 0 },
+                  { opacity: 1, duration: 0.3 },
+                );
+                gsap.fromTo(
+                  actionButtons,
+                  { opacity: 0 },
+                  { opacity: 1, duration: 0.3, delay: 0.1 },
+                );
+              },
+            });
+          }, 1500);
+        } catch (error) {
+          // If the server actually crashed and went offline, this catches it
+          console.error("Inspection Fetch Error:", error);
+          alert(
+            "Connection Error: The Python server crashed. Check your VS Code terminal for the red error log!",
+          );
+          resetUI();
         }
+      }
 
-    /* for 1 file sanitization */
-    async function runSanitization(formData, file) {
-    try {
-        const response = await fetch('/api/sanitize', {
-            method: 'POST',
-            body: formData
-        });
+      /* for 1 file sanitization */
+      async function runSanitization(formData, file) {
+        try {
+          const response = await fetch("/api/sanitize", {
+            method: "POST",
+            body: formData,
+          });
 
-        if (!response.ok) {
+          if (!response.ok) {
             alert("Server Error during sanitization.");
             resetUI();
             return;
+          }
+
+          const blob = await response.blob();
+          const cleanedUrl = URL.createObjectURL(blob);
+
+          document.getElementById("original-img").src =
+            URL.createObjectURL(file);
+          document.getElementById("sanitized-img").src = cleanedUrl;
+
+          downloadLink.href = cleanedUrl;
+          downloadLink.download = `sanitized_${file.name}`;
+
+          // FIX: Define the missing comparisonContainer variable here
+          const comparisonContainer = document.getElementById(
+            "comparison-container",
+          );
+
+          gsap.to(processingUI, {
+            opacity: 0,
+            duration: 0.2,
+            onComplete: () => {
+              processingUI.style.display = "none";
+              comparisonContainer.style.display = "flex";
+              actionButtons.style.display = "flex";
+              gsap.fromTo(
+                [comparisonContainer, actionButtons],
+                { opacity: 0 },
+                { opacity: 1, duration: 0.3 },
+              );
+            },
+          });
+        } catch (error) {
+          console.error("Sanitization error:", error);
+          alert("Network Error: Could not reach the server.");
+          resetUI();
         }
-
-        const blob = await response.blob();
-        const cleanedUrl = URL.createObjectURL(blob);
-
-        document.getElementById('original-img').src = URL.createObjectURL(file);
-        document.getElementById('sanitized-img').src = cleanedUrl;
-
-        downloadLink.href = cleanedUrl;
-        downloadLink.download = `sanitized_${file.name}`;
-
-        // FIX: Define the missing comparisonContainer variable here
-        const comparisonContainer = document.getElementById('comparison-container');
-
-        gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
-            processingUI.style.display = 'none';
-            comparisonContainer.style.display = 'flex';
-            actionButtons.style.display = 'flex';
-            gsap.fromTo([comparisonContainer, actionButtons], { opacity: 0 }, { opacity: 1, duration: 0.3 });
-        }});
-
-    } catch (error) {
-        console.error("Sanitization error:", error);
-        alert("Network Error: Could not reach the server.");
-        resetUI();
-    }
-
-}
+      }
       /* for multiple files /batch fiile sanitization */
       async function runBatchSanitization(formData, count) {
-            try {
-                const response = await fetch('/api/sanitize/batch', { method: 'POST', body: formData });
+        try {
+          const response = await fetch("/api/sanitize/batch", {
+            method: "POST",
+            body: formData,
+          });
 
-                if (response.ok) {
-                    const blob = await response.blob();
-                    const zipUrl = URL.createObjectURL(blob);
+          if (response.ok) {
+            const blob = await response.blob();
+            const zipUrl = URL.createObjectURL(blob);
 
-                    downloadLink.href = zipUrl;
-                    downloadLink.download = `sanitized_batch_${count}_files.zip`;
-                    downloadLink.innerText = `⬇ DOWNLOAD ZIP (${count} FILES)`;
+            downloadLink.href = zipUrl;
+            downloadLink.download = `sanitized_batch_${count}_files.zip`;
+            downloadLink.innerText = `⬇ DOWNLOAD ZIP (${count} FILES)`;
 
-                    setTimeout(() => {
-                        gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
-                            processingUI.style.display = 'none';
+            setTimeout(() => {
+              gsap.to(processingUI, {
+                opacity: 0,
+                duration: 0.2,
+                onComplete: () => {
+                  processingUI.style.display = "none";
 
-                            // Skip the image slider for batches, just show buttons
-                            actionButtons.style.display = 'flex';
-                            downloadLink.style.display = '';
+                  // Skip the image slider for batches, just show buttons
+                  actionButtons.style.display = "flex";
+                  downloadLink.style.display = "";
 
-                            gsap.fromTo(actionButtons, { opacity: 0 }, { opacity: 1, duration: 0.3 });
-                        }});
-                    }, 2000);
-                }
-            } catch (error) {
-                alert("Batch processing failed. Check server connection.");
-                resetUI();
-            }
+                  gsap.fromTo(
+                    actionButtons,
+                    { opacity: 0 },
+                    { opacity: 1, duration: 0.3 },
+                  );
+                },
+              });
+            }, 2000);
+          }
+        } catch (error) {
+          alert("Batch processing failed. Check server connection.");
+          resetUI();
         }
+      }
       // --- 4. DASHBOARD ANALYTICS FETCHER ---
       async function fetchAnalytics() {
         try {
-          const res = await fetch('/api/analytics');
+          const res = await fetch("/api/analytics");
           const data = await res.json();
 
           // ScrollTrigger to animate numbers ONLY when scrolled into view
@@ -1361,66 +1592,78 @@
       // Load stats on page load
       fetchAnalytics();
       // --- MODAL DATA & ANIMATIONS ---
-        const modalData = {
-            c2pa: {
-                title: "C2PA DEEP DIVE",
-                color: "var(--pastel-pink)",
-                body: `
+      const modalData = {
+        c2pa: {
+          title: "C2PA DEEP DIVE",
+          color: "var(--pastel-pink)",
+          body: `
                     <h4>The Cryptographic Wrapper</h4>
                     <p>The Coalition for Content Provenance and Authenticity (C2PA) uses strict cryptographic signatures to track the origin of digital media. When an AI like DALL-E generates an image, it injects a highly structured JSON manifest directly into the binary header (specifically the APP11 marker in JPEGs).</p>
                     <h4>How We Break It</h4>
-                    <p>Standard image compression doesn't always remove these specific byte sequences. Our backend acts as a binary surgeon, isolating the 'JUMBF' box structures inside the file and excising them completely from the byte stream without re-encoding the actual pixel data.</p>`
-            },
-            synthid: {
-                title: "SYNTHID DISRUPTION",
-                color: "var(--pastel-purple)",
-                body: `
+                    <p>Standard image compression doesn't always remove these specific byte sequences. Our backend acts as a binary surgeon, isolating the 'JUMBF' box structures inside the file and excising them completely from the byte stream without re-encoding the actual pixel data.</p>`,
+        },
+        synthid: {
+          title: "SYNTHID DISRUPTION",
+          color: "var(--pastel-purple)",
+          body: `
                     <h4>Neural Steganography</h4>
                     <p>Google's DeepMind created SynthID to survive screenshots, cropping, and color edits. It works by training a neural network to subtly alter individual pixel values, hiding a tracking vector in the noise of the image.</p>
                     <h4>The Frequency Attack</h4>
-                    <p>We defeat this by taking the image out of the spatial domain and into the frequency domain using a 2D Discrete Fourier Transform. By identifying the high-frequency bands where SynthID hides its neural noise, we can inject targeted phase jitter—effectively scrambling the tracker while keeping the visual layout intact.</p>`
-            },
-            pipeline: {
-                title: "ZERO LOSS PIPELINE",
-                color: "var(--pastel-green)",
-                body: `
+                    <p>We defeat this by taking the image out of the spatial domain and into the frequency domain using a 2D Discrete Fourier Transform. By identifying the high-frequency bands where SynthID hides its neural noise, we can inject targeted phase jitter—effectively scrambling the tracker while keeping the visual layout intact.</p>`,
+        },
+        pipeline: {
+          title: "ZERO LOSS PIPELINE",
+          color: "var(--pastel-green)",
+          body: `
                     <h4>The Re-encoding Problem</h4>
                     <p>Most metadata strippers work by taking a screenshot or re-saving the file at a lower quality. This destroys the crispness of AI art.</p>
                     <h4>Our Solution</h4>
-                    <p>Our pipeline separates structural data from metadata. We apply OpenCV high-pass masks to ensure that the low frequencies (which dictate the shapes, colors, and shadows you see) are completely protected during the math operations. Only the microscopic, invisible frequency layers are touched.</p>`
-            }
-        };
+                    <p>Our pipeline separates structural data from metadata. We apply OpenCV high-pass masks to ensure that the low frequencies (which dictate the shapes, colors, and shadows you see) are completely protected during the math operations. Only the microscopic, invisible frequency layers are touched.</p>`,
+        },
+      };
 
-        const modalOverlay = document.getElementById('info-modal');
-        const modalContent = document.getElementById('modal-content');
+      const modalOverlay = document.getElementById("info-modal");
+      const modalContent = document.getElementById("modal-content");
 
-        function openModal(key) {
-            const data = modalData[key];
-            document.getElementById('modal-title').innerText = data.title;
-            document.getElementById('modal-title').style.background = data.color;
-            document.getElementById('modal-body').innerHTML = data.body;
+      function openModal(key) {
+        const data = modalData[key];
+        document.getElementById("modal-title").innerText = data.title;
+        document.getElementById("modal-title").style.background = data.color;
+        document.getElementById("modal-body").innerHTML = data.body;
 
-            modalOverlay.style.display = 'flex';
+        modalOverlay.style.display = "flex";
 
-            // GSAP Spring Animation
-            gsap.to(modalContent, {
-                opacity: 1, scale: 1, y: 0,
-                duration: 0.6, ease: "elastic.out(1, 0.7)"
-            });
-            gsap.fromTo(modalOverlay, {opacity: 0}, {opacity: 1, duration: 0.3});
-        }
+        // GSAP Spring Animation
+        gsap.to(modalContent, {
+          opacity: 1,
+          scale: 1,
+          y: 0,
+          duration: 0.6,
+          ease: "elastic.out(1, 0.7)",
+        });
+        gsap.fromTo(
+          modalOverlay,
+          { opacity: 0 },
+          { opacity: 1, duration: 0.3 },
+        );
+      }
 
-        function closeModal() {
-            gsap.to(modalContent, {
-                opacity: 0, scale: 0.8, y: 50,
-                duration: 0.3, ease: "power2.in"
-            });
-            gsap.to(modalOverlay, {
-                opacity: 0, duration: 0.3,
-                onComplete: () => { modalOverlay.style.display = 'none'; }
-            });
-        }
-
+      function closeModal() {
+        gsap.to(modalContent, {
+          opacity: 0,
+          scale: 0.8,
+          y: 50,
+          duration: 0.3,
+          ease: "power2.in",
+        });
+        gsap.to(modalOverlay, {
+          opacity: 0,
+          duration: 0.3,
+          onComplete: () => {
+            modalOverlay.style.display = "none";
+          },
+        });
+      }
     </script>
     <!-- NEW SECTION 4: SYSTEM METRICS DASHBOARD -->
     <section class="dashboard-section">
