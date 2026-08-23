@@ -61,6 +61,24 @@ def init_db():
 init_db()
 
 def update_stats(file_size, c2pa_found, time_ms):
+    """Updates the persistent SQLite tracking metrics safely."""
+    try:
+        conn = sqlite3.connect("analytics.db", timeout=10)
+        cursor = conn.cursor()
+
+        cursor.execute('''
+            UPDATE stats SET
+            total_files = total_files + 1,
+            total_bytes = total_bytes + ?,
+            c2pa_destroyed = c2pa_destroyed + ?,
+            total_time_ms = total_time_ms + ?
+            WHERE id = 1
+        ''', (file_size, 1 if c2pa_found else 0, time_ms))
+
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"Database write skipped: {e}")
     try:
         conn = sqlite3.connect("analytics.db", timeout=10)
         cursor = conn.cursor()
@@ -82,7 +100,7 @@ def update_stats(file_size, c2pa_found, time_ms):
         c2pa_destroyed = c2pa_destroyed + ?,
         total_time_ms = total_time_ms + ?
         WHERE id = 1
-    ''', (file_size, 1 if c2pa_found else 0, time_taken_ms))
+    ''', (file_size, 1 if c2pa_found else 0, time_ms));
     conn.commit()
     conn.close()
 
