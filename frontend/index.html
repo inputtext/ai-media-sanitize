@@ -406,7 +406,8 @@
 
                 <div class="actions" id="action-buttons">
                     <button class="btn" style="background: var(--pastel-pink);" onclick="resetUI()">↺ RESET</button>
-                    <a id="download-link" class="btn">⬇ DOWNLOAD CLEAN FILE</a>
+                    <!-- Add the download attribute here -->
+                    <a id="download-link" class="btn" download="sanitized_media.png">⬇ DOWNLOAD CLEAN FILE</a>
                 </div>
             </div>
         </div>
@@ -697,7 +698,10 @@
                     const blob = await response.blob();
                     const sanitizedUrl = URL.createObjectURL(blob);
                     document.getElementById('image-after').src = sanitizedUrl;
+
+                    // --- NEW FIX: Set the href AND the dynamic download filename ---
                     downloadLink.href = sanitizedUrl;
+                    downloadLink.download = "sanitized_" + file.name;
 
                     setTimeout(() => {
                         gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
