@@ -1004,9 +1004,11 @@
 
       // --- 3. APP LOGIC ---
       let currentMode = "sanitize";
+      const IS_LOCAL_FRONTEND =
+        ["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+        window.location.port !== "8000";
       const API_BASE =
-        window.location.protocol === "file:" ||
-        ["127.0.0.1:5500", "localhost:5500"].includes(window.location.host)
+        window.location.protocol === "file:" || IS_LOCAL_FRONTEND
           ? "http://127.0.0.1:8000"
           : window.location.origin;
       let sanitizedObjectUrl = null;
@@ -1125,66 +1127,54 @@
       });
 
       async function runInspection(formData) {
-        try {
-          const response = await fetch(`${API_BASE}/api/check`, {
-            method: "POST",
-            body: formData,
-          });
-          const data = await response.json();
-          if (!response.ok) {
-            data.detected = false;
-            data.message = `INSPECT ERROR (${response.status})`;
-          }
+            try {
+                const response = await fetch('http://localhost:8000/api/check', { method: 'POST', body: formData });
 
-          setTimeout(() => {
-            gsap.to(processingUI, {
-              opacity: 0,
-              duration: 0.2,
-              onComplete: () => {
-                processingUI.style.display = "none";
-
-                inspectResult.style.display = "block";
-                inspectResult.style.background = data.detected
-                  ? "var(--pastel-pink)"
-                  : "var(--pastel-green)";
-
-                document.getElementById("inspect-title").innerText =
-                  data.message;
-                document.getElementById("inspect-details").innerText =
-                  data.details;
-
-                const terminal = document.getElementById("json-terminal");
-                const jsonOutput = document.getElementById("json-output");
-
-                if (data.detected && data.manifest) {
-                  terminal.style.display = "block";
-                  jsonOutput.innerText = JSON.stringify(data.manifest, null, 2);
-                } else {
-                  terminal.style.display = "none";
-                  jsonOutput.innerText = "";
+                // NEW: Check if the server rejected the file before trying to parse the JSON
+                if (!response.ok) {
+                    alert("Server Error: The backend encountered an issue reading this file's metadata.");
+                    resetUI();
+                    return; // Stop the function here
                 }
 
-                actionButtons.style.display = "flex";
-                downloadLink.style.display = "none";
+                const data = await response.json();
 
-                gsap.fromTo(
-                  inspectResult,
-                  { opacity: 0 },
-                  { opacity: 1, duration: 0.3 },
-                );
-                gsap.fromTo(
-                  actionButtons,
-                  { opacity: 0 },
-                  { opacity: 1, duration: 0.3, delay: 0.1 },
-                );
-              },
-            });
-          }, 1500);
-        } catch (error) {
-          alert("Cannot connect to server.py!");
-          resetUI();
+                setTimeout(() => {
+                    gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
+                        processingUI.style.display = 'none';
+
+                        inspectResult.style.display = 'block';
+                        inspectResult.style.background = data.detected ? 'var(--pastel-pink)' : 'var(--pastel-green)';
+
+                        document.getElementById('inspect-title').innerText = data.message;
+                        document.getElementById('inspect-details').innerText = data.details;
+
+                        const terminal = document.getElementById('json-terminal');
+                        const jsonOutput = document.getElementById('json-output');
+
+                        if (data.detected && data.manifest) {
+                            terminal.style.display = 'block';
+                            jsonOutput.innerText = JSON.stringify(data.manifest, null, 2);
+                        } else {
+                            terminal.style.display = 'none';
+                            jsonOutput.innerText = "";
+                        }
+
+                        actionButtons.style.display = 'flex';
+                        downloadLink.style.display = 'none'; // Hide download on inspect mode
+
+                        gsap.fromTo(inspectResult, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+                        gsap.fromTo(actionButtons, { opacity: 0 }, { opacity: 1, duration: 0.3, delay: 0.1 });
+                    }});
+                }, 1500);
+
+            } catch (error) {
+                // If the server actually crashed and went offline, this catches it
+                console.error("Inspection Fetch Error:", error);
+                alert("Connection Error: The Python server crashed. Check your VS Code terminal for the red error log!");
+                resetUI();
+            }
         }
-      }
 
       async function runSanitization(formData, file) {
         setTimeout(() => {
