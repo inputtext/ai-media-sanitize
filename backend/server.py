@@ -331,7 +331,7 @@ def sanitize_media(file: UploadFile = File(...)):
     }
     return Response(content=encoded_img.tobytes(), media_type="image/png", headers=headers)
     start_time = time.time()
-    image_bytes = await file.read()
+    image_bytes = file.file.read()
     file_size = len(image_bytes)
 
     # 1. Check if C2PA existed before stripping it (for analytics)
