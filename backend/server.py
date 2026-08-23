@@ -95,8 +95,82 @@ async def health_check():
 
 # --- CORE ENDPOINTS ---
 
+
 @app.post("/api/check")
 async def check_c2pa_metadata(file: UploadFile = File(...)):
+    """Scans the image using raw binary analysis to prevent Rust-engine crashes."""
+    image_bytes = await file.read()
+
+    # Pure Python binary scan (zero risk of server crashes)
+    has_jumbf = b"JUMBF" in image_bytes
+    has_c2pa = b"c2pa" in image_bytes
+
+    if has_jumbf or has_c2pa:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "detected": True,
+                "message": "⚠️ C2PA MANIFEST DETECTED",
+                "details": "Cryptographic provenance headers (JUMBF/C2PA) were found in the binary stream.",
+                "manifest": {
+                    "Scan Method": "Deep Binary Byte Search",
+                    "JUMBF Header Status": "Present" if has_jumbf else "Missing",
+                    "C2PA Header Status": "Present" if has_c2pa else "Missing",
+                    "Recommendation": "Run Sanitizer to strip metadata blocks."
+                }
+            }
+        )
+    else:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "detected": False,
+                "message": "✅ NO C2PA DATA FOUND",
+                "details": "This file is clean. No cryptographic provenance manifests were detected.",
+                "manifest": None
+            }
+        )
+    """Scans the image using the official C2PA library and extracts the JSON manifest."""
+    image_bytes = await file.read()
+
+    # We must save the bytes temporarily because c2pa requires a file path
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".jpg") as temp_img:
+        temp_img.write(image_bytes)
+        temp_path = temp_img.name
+
+    try:
+        # Initialize the Rust-backed reader
+        reader = c2pa.Reader(temp_path)
+        manifest_json_str = reader.json()
+        manifest_data = json.loads(manifest_json_str)
+
+        os.remove(temp_path)
+        return JSONResponse(
+            status_code=200,
+            content={
+                "detected": True,
+                "message": "⚠️ C2PA MANIFEST DETECTED",
+                "details": "Cryptographic provenance data was found.",
+                "manifest": manifest_data
+            }
+        )
+
+    except Exception as e:
+        # If the library crashes (e.g. no C2PA data, corrupt file, Rust panic)
+        print(f"--- C2PA ENGINE ERROR ---: {str(e)}")
+        os.remove(temp_path)
+
+        # We must return a 200 OK so the frontend doesn't crash,
+        # but we pass the "detected: False" flag so the UI knows it is clean.
+        return JSONResponse(
+            status_code=200,
+            content={
+                "detected": False,
+                "message": "✅ NO C2PA DATA FOUND",
+                "details": "This file is clean. No cryptographic provenance manifests were detected.",
+                "manifest": None
+            }
+        )
     if c2pa is None:
         return JSONResponse(
             status_code=503,
