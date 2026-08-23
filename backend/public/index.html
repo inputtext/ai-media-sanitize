@@ -1200,72 +1200,42 @@
 
     /* for 1 file sanitization */
       async function runSanitization(formData, file) {
-        setTimeout(() => {
-          document.getElementById("step-2").classList.add("active");
-          document.getElementById("status-text").innerText =
-            "DROPPING METADATA...";
-        }, 800);
-        setTimeout(() => {
-          document.getElementById("step-3").classList.add("active");
-          document.getElementById("status-text").innerText =
-            "APPLYING FFT SHIFT...";
-        }, 1800);
+    try {
+        const response = await fetch('/api/sanitize', {
+            method: 'POST',
+            body: formData
+        });
 
-        originalObjectUrl = URL.createObjectURL(file);
-        document.getElementById("image-before").src = originalObjectUrl;
-
-        try {
-          const response = await fetch('api/sanitize', {
-            method: "POST",
-            body: formData,
-          });
-
-          if (response.ok) {
-            const blob = await response.blob();
-            sanitizedObjectUrl = URL.createObjectURL(blob);
-
-            document.getElementById("image-after").src = sanitizedObjectUrl;
-
-            const baseName = file.name.replace(/\.[^/.]+$/, "");
-            downloadLink.href = sanitizedObjectUrl;
-            downloadLink.download = `sanitized_${baseName}.png`;
-            stickyDownloadLink.href = sanitizedObjectUrl;
-            stickyDownloadLink.download = `sanitized_${baseName}.png`;
-
-            processingUI.style.display = "none";
-            dropZone.style.display = "none";
-            compWrapper.style.display = "block";
-            actionButtons.style.display = "flex";
-            downloadLink.style.display = "inline-block";
-            downloadPanel.classList.add("visible");
-            document.getElementById("step-2").classList.remove("active");
-            document.getElementById("step-3").classList.remove("active");
-
-            gsap.set([compWrapper, actionButtons], {
-              opacity: 1,
-              scale: 1,
-            });
-            document.getElementById("tilt-card").scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            });
-          } else {
-            const errorText = await response.text();
-            alert(
-              `Server Error (${response.status}): ${
-                errorText || "Could not process this image format."
-              }`,
-            );
+        if (!response.ok) {
+            alert("Server Error during sanitization.");
             resetUI();
-          }
-        } catch (error) {
-          console.error("Fetch Error:", error);
-          alert(
-            "Cannot connect to the backend! Make sure server.py is running.",
-          );
-          resetUI();
+            return;
         }
-      }
+
+        const blob = await response.blob();
+        const cleanedUrl = URL.createObjectURL(blob);
+
+        // Update UI with comparison images
+        document.getElementById('original-img').src = URL.createObjectURL(file);
+        document.getElementById('sanitized-img').src = cleanedUrl;
+
+        downloadLink.href = cleanedUrl;
+        downloadLink.download = `sanitized_${file.name}`;
+
+        // Hide loader and show result
+        gsap.to(processingUI, { opacity: 0, duration: 0.2, onComplete: () => {
+            processingUI.style.display = 'none';
+            comparisonContainer.style.display = 'flex';
+            actionButtons.style.display = 'flex';
+            gsap.fromTo([comparisonContainer, actionButtons], { opacity: 0 }, { opacity: 1, duration: 0.3 });
+        }});
+
+    } catch (error) {
+        console.error("Sanitization error:", error);
+        alert("Network Error: Could not reach the server.");
+        resetUI();
+    }
+}
       /* for multiple files /batch fiile sanitization */
       async function runBatchSanitization(formData, count) {
             try {
