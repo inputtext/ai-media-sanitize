@@ -12,8 +12,10 @@
 <style>
 :root{font-family:"DM Sans",Inter,system-ui,-apple-system,sans-serif;color:#18241d;background:#f8faf5;font-synthesis:none}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:80px}body{margin:0;overflow-x:hidden}button,input{font:inherit}button,a{-webkit-tap-highlight-color:transparent}button{cursor:pointer}a{color:inherit}button:focus-visible,a:focus-visible,input:focus-visible,[role="button"]:focus-visible{outline:3px solid #4d822a;outline-offset:3px}
-.shell{margin:10px;border-radius:20px;overflow:hidden;position:relative}
-.hero{position:relative;min-height:820px;isolation:isolate;background:linear-gradient(180deg,#c5e1e5 0%,#deebea 37%,#eef0df 63%,#afc569 100%);overflow:hidden}
+.shell{margin:0;border-radius:0;width:100%;min-height:100vh;overflow:hidden;position:relative}
+html{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
+
+.hero{position:relative;min-height:max(820px,100vh);isolation:isolate;background:linear-gradient(180deg,#c5e1e5 0%,#deebea 37%,#eef0df 63%,#afc569 100%);overflow:hidden}
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 12% 12%,rgba(255,255,255,.64),transparent 47%),radial-gradient(ellipse at 86% 37%,rgba(255,255,255,.49),transparent 48%);z-index:-2}
 .landscape{position:absolute;bottom:-2px;width:100%;height:415px;pointer-events:none;z-index:-1}
 .landscape svg{height:100%;width:100%;display:block}
