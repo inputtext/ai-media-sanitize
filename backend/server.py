@@ -104,156 +104,58 @@ async def health_check():
 from PIL import Image
 import io
 
+# Inspect metadata first; avoid pixel decoding and unnecessary full-file copies.
 @app.post("/api/check")
-async def check_c2pa_metadata(file: UploadFile = File(...)):
-    """Hybrid Scanner: Checks EXIF, PNG Chunks, and Raw Binary."""
-    image_bytes = await file.read()
-    lower_bytes = image_bytes.lower()
-
-    # 1. The Fallback: Raw Binary Search (Catches basic C2PA & SynthID)
-    has_c2pa = b"c2pa" in lower_bytes
-    has_synthid = b"synthid" in lower_bytes
-
-    ai_metadata_found = False
-    trigger_source = "Unknown"
-
-    # 2. THE UPGRADE: Deep Metadata Extraction
+def check_c2pa_metadata(file: UploadFile = File(...)):
+    """Inspect metadata and literal provenance markers, not invisible watermarks."""
+    started = time.perf_counter()
+    trigger_source = None
     try:
-        # Load the image in-memory to read chunks without saving it
-        img = Image.open(io.BytesIO(image_bytes))
-
-        # A. Check PNG Text Chunks (Catches Stable Diffusion, ComfyUI, NovelAI)
-        if img.info:
+        with Image.open(file.file) as img:
             if "parameters" in img.info:
-                ai_metadata_found = True
                 trigger_source = "Stable Diffusion (AUTOMATIC1111) Parameters"
             elif "prompt" in img.info or "workflow" in img.info:
-                ai_metadata_found = True
                 trigger_source = "ComfyUI Node Graph"
+            software = str(img.getexif().get(305, ""))
+            if "dall-e" in software.lower() or "midjourney" in software.lower():
+                trigger_source = software
+    except Exception as exc:
+        print(f"Metadata extraction failed: {exc}")
 
-        # B. Check EXIF Data (Catches DALL-E and standard tools)
-        exif_data = img.getexif()
-        if exif_data:
-            # Tag 305 is the standard EXIF slot for 'Software'
-            if 305 in exif_data:
-                software_tag = str(exif_data[305]).lower()
-                if "dall-e" in software_tag or "midjourney" in software_tag:
-                    ai_metadata_found = True
-                    trigger_source = str(exif_data[305])
+    if trigger_source is None:
+        file.file.seek(0)
+        tail = b""
+        found_c2pa = False
+        while True:
+            chunk = file.file.read(256 * 1024)
+            if not chunk:
+                break
+            block = tail + chunk.lower()
+            if b"synthid" in block:
+                trigger_source = "SynthID text marker"
+                break
+            if not found_c2pa and b"c2pa" in block:
+                found_c2pa = True
+            tail = block[-6:]
+        if trigger_source is None and found_c2pa:
+            trigger_source = "C2PA text marker"
 
-    except Exception as e:
-        print(f"Pillow extraction failed, falling back to byte search: {e}")
+    elapsed = round((time.perf_counter() - started) * 1000, 2)
+    return {
+        "detected": trigger_source is not None,
+        "message": "PROVENANCE CLUES FOUND" if trigger_source else "NO KNOWN MARKERS FOUND",
+        "details": (
+            f"Found {trigger_source}. This is a clue, not verified AI origin."
+            if trigger_source else
+            "No supported metadata or text markers found. This does not rule out AI generation or invisible watermarks."
+        ),
+        "manifest": {
+            "Scan Method": "Metadata-first / bounded binary scan",
+            "Primary Signature": trigger_source,
+        } if trigger_source else None,
+        "scan_time_ms": elapsed,
+    }
 
-    # 3. Final Decision Logic
-    if has_c2pa or has_synthid or ai_metadata_found:
-        if not ai_metadata_found:
-            trigger_source = "Google SynthID" if has_synthid else "C2PA Manifest"
-
-        return JSONResponse(
-            status_code=200,
-            content={
-                "detected": True,
-                "message": "⚠️ AI PROVENANCE DETECTED",
-                "details": f"AI footprints ({trigger_source}) were found in the file structure.",
-                "manifest": {
-                    "Scan Method": "Hybrid Dictionary & Binary Search",
-                    "Primary Signature": trigger_source,
-                }
-            }
-        )
-    else:
-        return JSONResponse(
-            status_code=200,
-            content={
-                "detected": False,
-                "message": "✅ NO AI DATA FOUND",
-                "details": "This file is clean. No known AI signatures were detected.",
-                "manifest": None
-            }
-        )
-async def check_c2pa_metadata(file: UploadFile = File(...)):
-    """Scans the image using raw binary analysis with strict AI provenance signatures."""
-    image_bytes = await file.read()
-    lower_bytes = image_bytes.lower()
-
-    # STRICT SEARCH: We no longer trigger on JUMBF alone.
-    # We look specifically for the C2PA standard or Google's SynthID
-    has_c2pa = b"c2pa" in lower_bytes
-    has_synthid = b"synthid" in lower_bytes
-
-    # We can also look for standard AI engine watermarks (optional but helpful)
-    has_midjourney = b"midjourney" in lower_bytes
-    has_dalle = b"dall-e" in lower_bytes or b"openai" in lower_bytes
-
-    if has_c2pa or has_synthid or has_midjourney or has_dalle:
-
-        # Figure out exactly what triggered it
-        trigger_source = "C2PA Manifest"
-        if has_synthid: trigger_source = "Google SynthID"
-        elif has_midjourney: trigger_source = "Midjourney Watermark"
-        elif has_dalle: trigger_source = "OpenAI Watermark"
-
-        return JSONResponse(
-            status_code=200,
-            content={
-                "detected": True,
-                "message": "⚠️ AI PROVENANCE DETECTED",
-                "details": f"Cryptographic AI headers ({trigger_source}) were found in the binary stream.",
-                "manifest": {
-                    "Scan Method": "Deep Binary Byte Search",
-                    "Primary Signature": trigger_source,
-                    "Recommendation": "Run Sanitizer to strip metadata blocks."
-                }
-            }
-        )
-    else:
-        return JSONResponse(
-            status_code=200,
-            content={
-                "detected": False,
-                "message": "✅ NO AI DATA FOUND",
-                "details": "This file is clean. No C2PA or known AI generator signatures were detected.",
-                "manifest": None
-            }
-        )
-async def check_c2pa_metadata(file: UploadFile = File(...)):
-    """Scans the image using raw binary analysis to prevent Rust-engine crashes."""
-    image_bytes = await file.read()
-
-    # Convert binary to lowercase for a case-insensitive, bulletproof search
-    lower_bytes = image_bytes.lower()
-
-    # Check for all major AI provenance signatures
-    has_jumbf = b"jumbf" in lower_bytes
-    has_c2pa = b"c2pa" in lower_bytes
-    has_synthid = b"synthid" in lower_bytes # Catches Google's AI watermark
-
-    if has_jumbf or has_c2pa or has_synthid:
-        return JSONResponse(
-            status_code=200,
-            content={
-                "detected": True,
-                "message": "⚠️ AI PROVENANCE MANIFEST DETECTED",
-                "details": "Cryptographic headers (C2PA/JUMBF/SynthID) were found in the binary stream.",
-                "manifest": {
-                    "Scan Method": "Deep Binary Byte Search",
-                    "JUMBF Structure": "Present" if has_jumbf else "Missing",
-                    "C2PA Signature": "Present" if has_c2pa else "Missing",
-                    "SynthID Watermark": "Present" if has_synthid else "Missing",
-                    "Recommendation": "Run Sanitizer to strip metadata blocks."
-                }
-            }
-        )
-    else:
-        return JSONResponse(
-            status_code=200,
-            content={
-                "detected": False,
-                "message": "✅ NO C2PA DATA FOUND",
-                "details": "This file is clean. No cryptographic provenance manifests were detected.",
-                "manifest": None
-            }
-        )
 @app.post("/api/sanitize")
 def sanitize_media(file: UploadFile = File(...)):
     start_time = time.time()
